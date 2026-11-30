@@ -1,24 +1,87 @@
 {% extends "base.html" %}
-{% block title %}Account · {{ brand.name }}{% endblock %}
+{% block title %}Home · {{ brand.name }}{% endblock %}
+{% set is_admin = user.role == "admin" %}
+{% set role_name = "Admin" if is_admin else "Therapist" %}
 {% block content %}
-<section class="form-stack" aria-labelledby="dashboard-title">
-  <p class="eyebrow">signed in</p>
-  <h1 id="dashboard-title">Your account</h1>
+<div class="home">
+  <h1 class="home-title">Your home</h1>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <dl class="account">
-    <div><dt>Username</dt><dd>{{ user.username }}</dd></div>
-    <div><dt>Role</dt><dd>{{ "therapist" if user.role == "member" else user.role }}</dd></div>
-  </dl>
-  {% if user.role == "admin" %}
-  <p>Admins manage which therapists can see a client's transcripts.</p>
-  <p><a class="button" href="/admin">Manage care team access <span aria-hidden="true">→</span></a></p>
-  {% else %}
-  <p><a class="button" href="/ask">Ask about your client <span aria-hidden="true">→</span></a></p>
-  <p><a class="text-link" href="/sessions">Read session transcripts</a> · <a class="text-link" href="/upload">Upload a transcript</a></p>
-  {% endif %}
-  <form method="post" action="/logout">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <button class="button" type="submit">Log out</button>
-  </form>
-</section>
+
+  <section class="card profile" aria-labelledby="profile-name">
+    <span class="avatar avatar-lg" aria-hidden="true">{{ user.username[:1] | upper }}</span>
+    <div>
+      <h2 id="profile-name">{{ user.username }}</h2>
+      <p class="muted">{{ role_name }}{% if not is_admin and has_access %} · care team for {{ client.name }}{% endif %}</p>
+    </div>
+    <div class="profile-actions">
+      <span class="badge">{{ role_name | lower }}</span>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="chip-button" type="submit">Log out</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="card-grid">
+    {% if is_admin %}
+    <section class="card" aria-labelledby="access-title">
+      <h2 id="access-title" class="card-title">Care team access</h2>
+      <p>You decide which therapists can see {{ client.name }}'s transcripts. Every change is logged with who made it and when.</p>
+      <a class="button" href="/admin">Manage access <span aria-hidden="true">→</span></a>
+    </section>
+    {% else %}
+    <section class="card" aria-labelledby="client-title">
+      <h2 id="client-title" class="card-title">Your client</h2>
+      {% if has_access %}
+      <div class="client-row">
+        <span class="avatar" aria-hidden="true">JA</span>
+        <div>
+          <p class="client-name">{{ client.label }}</p>
+          <p class="muted">{{ sessions | length }} sessions{% if sessions %} · latest {{ sessions[-1].session_date }}{% endif %}</p>
+        </div>
+      </div>
+      <a class="button" href="/ask">Ask about {{ client.name.split()[0] }} <span aria-hidden="true">→</span></a>
+      <p class="card-foot"><a class="text-link" href="/sessions">Read all transcripts</a></p>
+      {% else %}
+      <p>You don't have a client yet. An admin has to add you to a client's care team before you can read or ask.</p>
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="upload-title">
+      <h2 id="upload-title" class="card-title">Add a session</h2>
+      <ol class="steps">
+        <li><strong>Export</strong> the session from your recording tool as a Markdown file.</li>
+        <li><strong>Upload</strong> it here. A new version of a session replaces the old one.</li>
+        <li><strong>Ask</strong> about it right away, with answers that cite the new passages.</li>
+      </ol>
+      {% if has_access %}<a class="button button-quiet" href="/upload">Upload a transcript <span aria-hidden="true">→</span></a>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card" aria-labelledby="role-title">
+      <h2 id="role-title" class="card-title">What you can do</h2>
+      <ul class="can-list">
+        {% if is_admin %}
+        <li class="yes">Add or remove therapists from a care team</li>
+        <li class="yes">See the access log</li>
+        <li class="no">Read transcripts or ask questions</li>
+        {% else %}
+        <li class="yes">Read transcripts for your clients</li>
+        <li class="yes">Ask questions and check every cited passage</li>
+        <li class="yes">Upload new sessions</li>
+        <li class="no">See clients you aren't assigned to</li>
+        {% endif %}
+      </ul>
+    </section>
+
+    {% if sessions %}
+    <section class="card" aria-labelledby="recent-title">
+      <h2 id="recent-title" class="card-title">Recent sessions</h2>
+      <ul class="recent">
+        {% for s in (sessions | reverse | list)[:3] %}<li><a href="/sessions/{{ s.id }}">{{ s.title }}</a><span class="muted">{{ s.session_date }}</span></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

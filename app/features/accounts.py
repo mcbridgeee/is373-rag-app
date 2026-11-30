@@ -190,7 +190,21 @@ def dashboard(request: Request):
     user = security.authenticate(request)
     if user is None:
         return RedirectResponse("/login", status_code=303)
-    return _page(request, "dashboard.html", user=_public(user))
+    return _page(request, "dashboard.html", **_home(request, user))
+
+
+def _home(request, user):
+    """What the signed-in home shows: who you are, your client and their sessions."""
+    from app import care
+
+    context = {"user": _public(user), "client": care.CLIENT, "sessions": []}
+    if user["role"] != "admin":
+        context["has_access"] = care.has_access(
+            request.app.state.settings, user["username"]
+        )
+        if context["has_access"]:
+            context["sessions"] = request.app.state.rag.sessions()
+    return context
 
 
 @router.post("/logout", include_in_schema=False)
@@ -206,8 +220,8 @@ def logout_submit(request: Request, csrf_token: FormText = ""):
             request,
             "dashboard.html",
             error.status_code,
-            user=_public(user),
             error=error.detail,
+            **_home(request, user),
         )
     redirect = RedirectResponse("/", status_code=303)
     security.logout(request, redirect)

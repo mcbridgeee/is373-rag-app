@@ -180,3 +180,38 @@ def test_ask_history_is_private_to_the_therapist_who_asked(client):
     _login(client, "colleague")
     assert client.get(f"/ask/{saved}").status_code == 404
     assert "sertraline" not in client.get("/ask").text
+
+
+def _ask(client, question):
+    page = client.get("/ask")
+    response = client.post(
+        "/ask",
+        data={"question": question, "method": "keyword", "csrf_token": _form_token(page)},
+    )
+    return int(str(response.url).split("/ask/")[1]), _form_token(response)
+
+
+def test_history_pin_delete_and_no_duplicates(client):
+    settings = client.app.state.settings
+    for name in ("asker", "colleague"):
+        _account(client, name)
+        care.change(settings, "test-admin", name, grant=True)
+    _login(client, "asker")
+    first, _ = _ask(client, "sertraline")
+    other, token = _ask(client, "sister")
+    client.post(f"/ask/{first}/pin", data={"csrf_token": token, "pinned": "1"})
+    again, token = _ask(client, "sertraline")
+    assert client.get(f"/ask/{first}").status_code == 404  # replaced, not duplicated
+    page = client.get(f"/ask/{again}").text
+    assert page.count(">sertraline</a>") == 1 and "Unpin" in page  # pin carried over
+
+    _login(client, "colleague")
+    token = _form_token(client.get("/ask"))
+    blocked = client.post(f"/ask/{other}/delete", data={"csrf_token": token})
+    assert blocked.status_code == 404
+
+    _login(client, "asker")
+    token = _form_token(client.get("/ask"))
+    gone = client.post(f"/ask/{other}/delete", data={"csrf_token": token, "back": f"/ask/{other}"})
+    assert gone.status_code == 200 and str(gone.url).endswith("/ask")
+    assert client.get(f"/ask/{other}").status_code == 404

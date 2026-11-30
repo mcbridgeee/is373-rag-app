@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS ask_history (
     asked_at INTEGER NOT NULL,
     question TEXT NOT NULL,
     method TEXT NOT NULL,
-    result TEXT NOT NULL
+    result TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ask_history_user ON ask_history(username, id);
 """
@@ -56,20 +57,35 @@ def _load(raw: str) -> Answer:
 
 
 def save(settings, username, client_id, question, method, result: Answer) -> int:
+    """Save an answer. Asking the same question again replaces the older copy."""
     with connect(settings) as connection:
+        older = connection.execute(
+            "SELECT MAX(pinned) FROM ask_history WHERE username = ? AND client_id = ?"
+            " AND question = ? AND method = ?",
+            (username, client_id, question, method),
+        ).fetchone()[0]
+        connection.execute(
+            "DELETE FROM ask_history WHERE username = ? AND client_id = ?"
+            " AND question = ? AND method = ?",
+            (username, client_id, question, method),
+        )
         cursor = connection.execute(
             "INSERT INTO ask_history (username, client_id, asked_at, question, method, result)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (username, client_id, int(time.time()), question, method, _dump(result)),
         )
+        if older:
+            connection.execute(
+                "UPDATE ask_history SET pinned = 1 WHERE id = ?", (cursor.lastrowid,)
+            )
         return cursor.lastrowid
 
 
 def recent(settings, username, client_id) -> list[dict]:
     with connect(settings) as connection:
         rows = connection.execute(
-            "SELECT id, question, asked_at FROM ask_history"
-            " WHERE username = ? AND client_id = ? ORDER BY id DESC LIMIT ?",
+            "SELECT id, question, asked_at, pinned FROM ask_history"
+            " WHERE username = ? AND client_id = ? ORDER BY pinned DESC, id DESC LIMIT ?",
             (username, client_id, LIMIT),
         ).fetchall()
     return [dict(row) for row in rows]
@@ -90,3 +106,21 @@ def get(settings, username, client_id, ask_id) -> dict | None:
         "method": row["method"],
         "result": _load(row["result"]),
     }
+
+
+def set_pinned(settings, username, client_id, ask_id, pinned: bool) -> bool:
+    with connect(settings) as connection:
+        cursor = connection.execute(
+            "UPDATE ask_history SET pinned = ? WHERE id = ? AND username = ? AND client_id = ?",
+            (int(pinned), ask_id, username, client_id),
+        )
+    return cursor.rowcount == 1
+
+
+def delete(settings, username, client_id, ask_id) -> bool:
+    with connect(settings) as connection:
+        cursor = connection.execute(
+            "DELETE FROM ask_history WHERE id = ? AND username = ? AND client_id = ?",
+            (ask_id, username, client_id),
+        )
+    return cursor.rowcount == 1

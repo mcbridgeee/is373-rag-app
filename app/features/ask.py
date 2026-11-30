@@ -164,6 +164,51 @@ def ask_saved(request: Request, ask_id: int, p: str | None = None):
     return _ask_page(request, user, saved=saved, passage=p)
 
 
+def _safe_back(back: str, fallback: str = "/ask") -> str:
+    """Only return to an Ask page on this site."""
+    return back if back.startswith("/ask") and "//" not in back else fallback
+
+
+def _history_change(request: Request, ask_id: int, csrf_token: str, change):
+    """Pin, unpin or delete one of your own saved questions. Returns a refusal or None."""
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    security.require_csrf(request, csrf_token)
+    settings = request.app.state.settings
+    if not change(settings, user["username"], care.CLIENT["id"], ask_id):
+        raise HTTPException(404, "No such question in your history.")
+    return None
+
+
+@router.post("/ask/{ask_id}/pin", include_in_schema=False)
+def ask_pin(
+    request: Request,
+    ask_id: int,
+    csrf_token: FormText = "",
+    pinned: FormText = "1",
+    back: FormText = "",
+):
+    def change(settings, username, client_id, item):
+        return history.set_pinned(settings, username, client_id, item, pinned == "1")
+
+    refused = _history_change(request, ask_id, csrf_token, change)
+    return refused or RedirectResponse(_safe_back(back), status_code=303)
+
+
+@router.post("/ask/{ask_id}/delete", include_in_schema=False)
+def ask_delete(
+    request: Request, ask_id: int, csrf_token: FormText = "", back: FormText = ""
+):
+    refused = _history_change(request, ask_id, csrf_token, history.delete)
+    if refused:
+        return refused
+    # Deleting the answer you're looking at leaves nothing to go back to.
+    if back.split("?")[0] == f"/ask/{ask_id}":
+        back = "/ask"
+    return RedirectResponse(_safe_back(back), status_code=303)
+
+
 @router.post("/ask", include_in_schema=False)
 def ask_submit(
     request: Request,

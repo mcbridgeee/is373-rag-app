@@ -19,7 +19,14 @@ from fastapi.responses import RedirectResponse
 from app import security
 from app.database import connect
 
-CLIENT = {"id": "C01", "name": "Jenny Alvarez", "label": "Jenny Alvarez (fictional)"}
+CLIENT = {
+    "id": "C01",
+    "name": "Jenny Alvarez",
+    "label": "Jenny Alvarez (fictional)",
+    # Invented for the demo header, like everything else about this client.
+    "dob": "1997-04-18",
+    "mrn": "DEMO-0001",
+}
 ADMIN_NO_READ = "Admins manage access but can't read transcripts."
 NO_ACCESS = "You don't have access to this client yet. Ask an admin to add you."
 

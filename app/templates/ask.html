@@ -1,40 +1,91 @@
 {% extends "base.html" %}
 {% block title %}Ask · {{ brand.name }}{% endblock %}
 {% block content %}
-<section class="form-stack wide" aria-labelledby="ask-title">
-  <p class="eyebrow">client: {{ client.label }}</p>
-  <h1 id="ask-title">Ask about past sessions</h1>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <form class="ask-form" method="post" action="/ask">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label for="question">Your question</label>
-    <textarea id="question" name="question" required minlength="3" maxlength="300">{{ question or "" }}</textarea>
-    <fieldset>
-      <legend>Search by</legend>
-      <label><input type="radio" name="method" value="vector"{% if method != "keyword" %} checked{% endif %}> Meaning (vector)</label>
-      <label><input type="radio" name="method" value="keyword"{% if method == "keyword" %} checked{% endif %}> Exact words (keyword baseline)</label>
-    </fieldset>
-    <button class="button" type="submit">Ask <span aria-hidden="true">→</span></button>
-  </form>
-  <p class="examples">Try: "Has the client talked about trouble sleeping?" · "What coping strategies have we tried?" · "How has her relationship with her sister changed?"</p>
+<div class="client-bar" role="note" aria-label="Current client">
+  <span class="avatar avatar-sm" aria-hidden="true">JA</span>
+  <span><span class="muted">Client</span> {{ client.name }}</span>
+  <span><span class="muted">DOB</span> {{ client.dob }}</span>
+  <span><span class="muted">MRN</span> {{ client.mrn }}</span>
+  <span class="badge">fictional</span>
+</div>
+
+<div class="ask-layout{% if result %} has-result{% endif %}">
+  <details class="history" open>
+    <summary>History</summary>
+    {% if history %}
+    <ol class="history-list">
+      {% for item in history %}
+      <li><a href="/ask/{{ item.id }}"{% if item.id == ask_id %} aria-current="page"{% endif %}>{{ item.question }}</a></li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">Your questions will show up here.</p>
+    {% endif %}
+    <p><a class="text-link" href="/ask">+ New question</a></p>
+  </details>
+
+  <section class="ask-main" aria-labelledby="ask-title">
+    {% if result %}
+    <p class="eyebrow">question asked</p>
+    <h1 id="ask-title" class="asked">{{ asked }}</h1>
+    <section class="answer" aria-labelledby="answer-title">
+      <h2 id="answer-title" class="eyebrow">Answer</h2>
+      <p>{% for piece, ref in segments %}{% if ref %}<a class="cite" href="/ask/{{ ask_id }}?p={{ ref }}#context">[{{ ref }}]</a>{% else %}{{ piece }}{% endif %}{% endfor %}</p>
+      {% for warning in result.warnings %}<p class="warning" role="alert">{{ warning }}</p>{% endfor %}
+    </section>
+    {% if result.hits %}
+    <h2 class="eyebrow">Evidence: passages retrieved ({{ "meaning" if method == "vector" else "exact words" }})</h2>
+    <ol class="passages">
+      {% for hit in result.hits %}
+      <li class="passage card{% if hit.chunk.id in cited %} is-cited{% endif %}{% if context and hit.chunk.id == context.id %} is-open{% endif %}">
+        <header>
+          <a class="passage-id" href="/ask/{{ ask_id }}?p={{ hit.chunk.id }}#context">p{{ loop.index }} · {{ hit.chunk.id }}</a>
+          <span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }} · starts {{ hit.chunk.start }}</span>
+          {% if hit.chunk.id in cited %}<span class="badge badge-cited">cited</span>{% endif %}
+        </header>
+        <pre>{{ hit.chunk.text }}</pre>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    <hr>
+    <h2 class="ask-again">Ask another question</h2>
+    {% else %}
+    <h1 id="ask-title">Ask Throughline a question</h1>
+    {% endif %}
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form class="ask-form" method="post" action="/ask">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="question">Your question about {{ client.name.split()[0] }}</label>
+      <textarea id="question" name="question" required minlength="3" maxlength="300"></textarea>
+      <fieldset>
+        <legend>Search by</legend>
+        <label><input type="radio" name="method" value="vector"{% if method != "keyword" %} checked{% endif %}> Meaning (vector)</label>
+        <label><input type="radio" name="method" value="keyword"{% if method == "keyword" %} checked{% endif %}> Exact words (keyword baseline)</label>
+      </fieldset>
+      <button class="button" type="submit">Ask <span aria-hidden="true">→</span></button>
+    </form>
+    {% if not result %}<p class="examples">Try: "Has the client talked about trouble sleeping?" · "What coping strategies have we tried?" · "How has her relationship with her sister changed?"</p>{% endif %}
+  </section>
 
   {% if result %}
-  <section class="answer" aria-labelledby="answer-title">
-    <h2 id="answer-title" class="eyebrow">Answer</h2>
-    <p>{% for piece, ref in segments %}{% if ref %}<a class="cite" href="/sessions/{{ ref[:3] }}#{{ ref }}">[{{ ref }}]</a>{% else %}{{ piece }}{% endif %}{% endfor %}</p>
-    {% for warning in result.warnings %}<p class="warning" role="alert">{{ warning }}</p>{% endfor %}
-  </section>
-  {% if result.hits %}
-  <h2 class="eyebrow">Passages retrieved ({{ "meaning" if method == "vector" else "exact words" }})</h2>
-  <ol class="passages">
-    {% for hit in result.hits %}
-    <li class="passage{% if hit.chunk.id in cited %} is-cited{% endif %}">
-      <header><strong><a href="/sessions/{{ hit.chunk.session_id }}#{{ hit.chunk.id }}">{{ hit.chunk.id }}</a></strong><span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }} · starts {{ hit.chunk.start }}</span></header>
-      <pre>{{ hit.chunk.text }}</pre>
-    </li>
+  <aside id="context" class="context-panel" aria-labelledby="context-title">
+    {% if context %}
+    <p class="eyebrow">in the transcript</p>
+    <h2 id="context-title">{{ context.document.title }}</h2>
+    <p class="muted">{{ context.document.session_date }}</p>
+    {% for chunk in context.chunks %}
+    <article class="exchange{% if chunk.id == context.id %} is-focus{% endif %}">
+      <span class="id">{{ chunk.id }}{% if chunk.id == context.id %} · this passage{% endif %}</span>
+      <pre>{{ chunk.text }}</pre>
+    </article>
     {% endfor %}
-  </ol>
+    <p><a class="text-link" href="/sessions/{{ context.document.id }}#{{ context.id }}">Open the full session</a></p>
+    {% else %}
+    <h2 id="context-title" class="eyebrow">In the transcript</h2>
+    <p class="muted">No passages were retrieved for this question.</p>
+    {% endif %}
+  </aside>
   {% endif %}
-  {% endif %}
-</section>
+</div>
 {% endblock %}

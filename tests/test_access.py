@@ -159,3 +159,24 @@ def test_logged_out_upload_goes_to_login(client):
         follow_redirects=False,
     )
     assert response.status_code == 303 and response.headers["location"] == "/login"
+
+
+def test_ask_history_is_private_to_the_therapist_who_asked(client):
+    settings = client.app.state.settings
+    for name in ("asker", "colleague"):
+        _account(client, name)
+        care.change(settings, "test-admin", name, grant=True)
+    _login(client, "asker")
+    page = client.get("/ask")
+    answer = client.post(
+        "/ask",
+        data={"question": "sertraline", "method": "keyword", "csrf_token": _form_token(page)},
+    )
+    assert answer.status_code == 200 and "/ask/" in str(answer.url)
+    saved = str(answer.url).split("/ask/")[1]
+    reopened = client.get(f"/ask/{saved}?p=S03-C001")
+    assert reopened.status_code == 200 and "sertraline" in reopened.text
+    assert "In the transcript" in reopened.text or "in the transcript" in reopened.text
+    _login(client, "colleague")
+    assert client.get(f"/ask/{saved}").status_code == 404
+    assert "sertraline" not in client.get("/ask").text

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import branding, database, security
+from app import branding, database, security, history
 from app import care
 from app.features import accounts, ask, roles
 from app.rag.store import Index
@@ -26,6 +26,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     database.initialize(settings)
     with database.connect(settings) as connection:
         connection.executescript(care.SCHEMA)
+        connection.executescript(history.SCHEMA)
     rag = Index(settings.rag_dir, embedder=embedder)
     rag.import_directory(settings.corpus, vectors=import_vectors)
     # Uploaded versions win over the bundled ones, so a restart keeps them.

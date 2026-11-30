@@ -99,10 +99,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
         return application.state.templates.TemplateResponse(
             request=request,
             name="home.html",
-            context={
-                "sample_question": demo.SAMPLE_QUESTION,
-                "preview": demo.sample_hits(application)[:2],
-            },
+            context=demo.landing_context(application),
         )
 
     @application.get("/docs", include_in_schema=False)

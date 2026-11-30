@@ -40,6 +40,25 @@ def sample_answer(app):
         return saved
 
 
+def landing_context(app) -> dict:
+    """The sample answer shown inside the landing page's product window."""
+    result = sample_answer(app)["result"]
+    cited = set(result.cited)
+    hits = sorted(result.hits, key=lambda hit: hit.chunk.id not in cited)[:2]
+    return {
+        "sample_question": SAMPLE_QUESTION,
+        "sample_result": result,
+        "sample_segments": answering.segments(result.text),
+        "sample_cited": cited,
+        "sample_hits": hits,
+        "examples": (
+            "What coping strategies have we tried?",
+            "How has her relationship with her sister changed?",
+            "What medication is she on?",
+        ),
+    }
+
+
 @router.get("/demo", include_in_schema=False)
 def demo_page(request: Request):
     saved = sample_answer(request.app)

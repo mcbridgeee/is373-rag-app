@@ -25,7 +25,24 @@ CREATE TABLE IF NOT EXISTS ask_history (
     pinned INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS ask_history_user ON ask_history(username, id);
+CREATE TABLE IF NOT EXISTS answer_flags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+    client_id TEXT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    reason TEXT NOT NULL CHECK(reason IN ('wrong-citation', 'missed-something', 'not-in-transcripts', 'other')),
+    note TEXT NOT NULL DEFAULT ''
+);
 """
+FLAG_REASONS = {
+    "wrong-citation": "A citation doesn't support the claim",
+    "missed-something": "It missed something the transcripts say",
+    "not-in-transcripts": "It said something the transcripts don't",
+    "other": "Something else",
+}
+MAX_NOTE = 300
 LIMIT = 20
 
 
@@ -87,6 +104,36 @@ def recent(settings, username, client_id) -> list[dict]:
             "SELECT id, question, asked_at, pinned FROM ask_history"
             " WHERE username = ? AND client_id = ? ORDER BY pinned DESC, id DESC LIMIT ?",
             (username, client_id, LIMIT),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def count(settings, username, client_id) -> dict:
+    with connect(settings) as connection:
+        row = connection.execute(
+            "SELECT COUNT(*) AS asked, COALESCE(SUM(pinned), 0) AS pinned FROM ask_history"
+            " WHERE username = ? AND client_id = ?",
+            (username, client_id),
+        ).fetchone()
+    return {"asked": row["asked"], "pinned": row["pinned"]}
+
+
+def flag(settings, username, client_id, question, answer_text, reason, note) -> None:
+    """Keep a copy of the question and answer, so the flag survives deleting history."""
+    if reason not in FLAG_REASONS:
+        raise ValueError("Unknown reason.")
+    with connect(settings) as connection:
+        connection.execute(
+            "INSERT INTO answer_flags (at, username, client_id, question, answer, reason, note)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (int(time.time()), username, client_id, question, answer_text, reason, note[:MAX_NOTE]),
+        )
+
+
+def flags(settings) -> list[dict]:
+    with connect(settings) as connection:
+        rows = connection.execute(
+            "SELECT at, username, question, answer, reason, note FROM answer_flags ORDER BY id"
         ).fetchall()
     return [dict(row) for row in rows]
 

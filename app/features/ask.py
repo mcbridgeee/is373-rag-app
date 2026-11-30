@@ -116,6 +116,20 @@ def _context(request: Request, result: answering.Answer, passage_id: str | None)
     return {"document": document, "id": passage_id, "chunks": [hit.chunk]}
 
 
+def copy_text(question: str, result: answering.Answer) -> str:
+    """Plain text for pasting into session notes: question, answer, then each source."""
+    by_id = {hit.chunk.id: hit.chunk for hit in result.hits}
+    sources = [
+        f"[{ref}] Session {by_id[ref].session_number}, {by_id[ref].session_date}, at {by_id[ref].start}"
+        for ref in result.cited
+        if ref in by_id
+    ]
+    lines = [f"Q: {question}", f"A: {result.text}"]
+    if sources:
+        lines += ["", "Sources:", *sources]
+    return "\n".join(lines)
+
+
 def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
     """Render the Ask page: history on the left, the answer, and the transcript panel."""
     settings = request.app.state.settings
@@ -126,6 +140,7 @@ def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
         "history": history.recent(settings, user["username"], care.CLIENT["id"]),
         "sessions": request.app.state.rag.sessions(),
         "examples": EXAMPLES,
+        "flag_reasons": history.FLAG_REASONS,
         **extra,
     }
     if saved is not None:
@@ -138,6 +153,7 @@ def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
             segments=answering.segments(result.text),
             cited=set(result.cited),
             context=_context(request, result, passage),
+            copy_text=copy_text(saved["question"], result),
         )
     return _page(request, "ask.html", status, **context)
 
@@ -151,7 +167,9 @@ def ask_page(request: Request):
 
 
 @router.get("/ask/{ask_id}", include_in_schema=False)
-def ask_saved(request: Request, ask_id: int, p: str | None = None):
+def ask_saved(
+    request: Request, ask_id: int, p: str | None = None, flagged: int = 0
+):
     """Reopen one of your own past answers; p picks the passage shown in context."""
     user, refused = care.page_access(request, _refusal(request))
     if refused:
@@ -161,7 +179,7 @@ def ask_saved(request: Request, ask_id: int, p: str | None = None):
     )
     if saved is None:
         raise HTTPException(404, "No such question in your history.")
-    return _ask_page(request, user, saved=saved, passage=p)
+    return _ask_page(request, user, saved=saved, passage=p, flagged=bool(flagged))
 
 
 def _safe_back(back: str, fallback: str = "/ask") -> str:
@@ -207,6 +225,38 @@ def ask_delete(
     if back.split("?")[0] == f"/ask/{ask_id}":
         back = "/ask"
     return RedirectResponse(_safe_back(back), status_code=303)
+
+
+@router.post("/ask/{ask_id}/flag", include_in_schema=False)
+def ask_flag(
+    request: Request,
+    ask_id: int,
+    csrf_token: FormText = "",
+    reason: FormText = "",
+    note: FormText = "",
+):
+    """Report a bad answer. Flags feed the evaluation record (python -m app.manage flags)."""
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    security.require_csrf(request, csrf_token)
+    settings = request.app.state.settings
+    saved = history.get(settings, user["username"], care.CLIENT["id"], ask_id)
+    if saved is None:
+        raise HTTPException(404, "No such question in your history.")
+    try:
+        history.flag(
+            settings,
+            user["username"],
+            care.CLIENT["id"],
+            saved["question"],
+            saved["result"].text,
+            reason,
+            note.strip(),
+        )
+    except ValueError:
+        return _ask_page(request, user, 422, saved=saved, error="Pick a reason.")
+    return RedirectResponse(f"/ask/{ask_id}?flagged=1", status_code=303)
 
 
 @router.post("/ask", include_in_schema=False)

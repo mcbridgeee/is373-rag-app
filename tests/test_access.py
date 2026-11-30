@@ -215,3 +215,35 @@ def test_history_pin_delete_and_no_duplicates(client):
     gone = client.post(f"/ask/{other}/delete", data={"csrf_token": token, "back": f"/ask/{other}"})
     assert gone.status_code == 200 and str(gone.url).endswith("/ask")
     assert client.get(f"/ask/{other}").status_code == 404
+
+
+def test_sample_answer_is_public_and_read_only(client):
+    client.cookies.clear()
+    page = client.get("/demo")
+    assert page.status_code == 200
+    assert "Has the client talked about trouble sleeping?" in page.text
+    assert 'class="passage card' in page.text and "<form" not in page.text.split("<main")[1]
+    assert "See a sample answer" in client.get("/").text
+
+
+def test_flagging_an_answer_is_saved_for_the_record(client):
+    from app import history
+
+    settings = client.app.state.settings
+    _account(client, "asker")
+    care.change(settings, "test-admin", "asker", grant=True)
+    _login(client, "asker")
+    ask_id, token = _ask(client, "sertraline")
+    page = client.get(f"/ask/{ask_id}")
+    assert "Copy with citations" in page.text and "Q: sertraline" in page.text
+    bad = client.post(f"/ask/{ask_id}/flag", data={"csrf_token": token, "reason": "made-up"})
+    assert bad.status_code == 422
+    ok = client.post(
+        f"/ask/{ask_id}/flag",
+        data={"csrf_token": token, "reason": "wrong-citation", "note": "S03 is about meds"},
+    )
+    assert ok.status_code == 200 and "flag was saved" in ok.text
+    [saved] = history.flags(settings)
+    assert saved["reason"] == "wrong-citation" and saved["question"] == "sertraline"
+    home = client.get("/dashboard").text
+    assert "Your recent questions" in home and ">sertraline</a>" in home

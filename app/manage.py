@@ -5,16 +5,18 @@ python -m app.manage create-user bridge --admin
 python -m app.manage set-password demo           # signs the account out everywhere
 python -m app.manage import                      # re-import corpus/ (unchanged files are skipped)
 python -m app.manage stats
+python -m app.manage flags                       # answers therapists flagged, as CSV
 """
 
 import argparse
+import csv
 import getpass
 import os
 import sys
 
 from fastapi import HTTPException
 
-from app import care, database, security
+from app import care, database, history, security
 from app.rag.store import Index
 from app.settings import Settings
 
@@ -35,6 +37,7 @@ def main(argv=None) -> int:
     access.add_argument("username")
     commands.add_parser("import", help="import the transcripts in the corpus folder")
     commands.add_parser("stats", help="show what is indexed")
+    commands.add_parser("flags", help="print flagged answers as CSV")
     args = parser.parse_args(argv)
 
     settings = Settings.load()
@@ -80,6 +83,13 @@ def main(argv=None) -> int:
 
     with database.connect(settings) as connection:
         connection.executescript(care.SCHEMA)
+        connection.executescript(history.SCHEMA)
+    if args.command == "flags":
+        fields = ("at", "username", "question", "answer", "reason", "note")
+        writer = csv.DictWriter(sys.stdout, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(history.flags(settings))
+        return 0
     if args.command == "grant":
         try:
             changed = care.change(

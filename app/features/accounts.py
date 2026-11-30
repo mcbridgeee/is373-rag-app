@@ -194,16 +194,27 @@ def dashboard(request: Request):
 
 
 def _home(request, user):
-    """What the signed-in home shows: who you are, your client and their sessions."""
-    from app import care
+    """What the signed-in home shows: who you are, your client, and your recent work."""
+    from app import care, history  # pylint: disable=import-outside-toplevel
 
-    context = {"user": _public(user), "client": care.CLIENT, "sessions": []}
+    settings = request.app.state.settings
+    context = {
+        "user": _public(user),
+        "client": care.CLIENT,
+        "sessions": [],
+        "recent": [],
+        "counts": {"asked": 0, "pinned": 0},
+    }
     if user["role"] != "admin":
-        context["has_access"] = care.has_access(
-            request.app.state.settings, user["username"]
-        )
+        context["has_access"] = care.has_access(settings, user["username"])
         if context["has_access"]:
             context["sessions"] = request.app.state.rag.sessions()
+            context["recent"] = history.recent(
+                settings, user["username"], care.CLIENT["id"]
+            )[:5]
+            context["counts"] = history.count(
+                settings, user["username"], care.CLIENT["id"]
+            )
     return context
 
 

@@ -65,9 +65,29 @@
       </fieldset>
       <button class="button" type="submit">Ask <span aria-hidden="true">→</span></button>
     </form>
-    {% if not result %}<p class="examples">Try: "Has the client talked about trouble sleeping?" · "What coping strategies have we tried?" · "How has her relationship with her sister changed?"</p>{% endif %}
+    {% if not result %}
+    <div class="examples">
+      <p class="muted">Not sure where to start? Try one:</p>
+      <ul class="example-list">{% for q in examples %}<li><button class="chip-button" type="button" data-question="{{ q }}">{{ q }}</button></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
   </section>
 
+  {% if not result %}
+  <aside class="context-panel" aria-labelledby="glance-title">
+    <p class="eyebrow">at a glance</p>
+    <h2 id="glance-title">{{ client.name.split()[0] }}'s sessions</h2>
+    <ol class="timeline">
+      {% for s in sessions %}<li><a href="/sessions/{{ s.id }}">Session {{ s.session_number }}</a><span class="muted">{{ s.session_date }}</span></li>{% endfor %}
+    </ol>
+    <h3 class="glance-sub">How answers work</h3>
+    <ul class="can-list">
+      <li class="yes">Answers come only from these transcripts</li>
+      <li class="yes">Every claim cites the passage it came from</li>
+      <li class="yes">If the transcripts don't cover it, it says so</li>
+    </ul>
+  </aside>
+  {% endif %}
   {% if result %}
   <aside id="context" class="context-panel" aria-labelledby="context-title">
     {% if context %}
@@ -88,4 +108,5 @@
   </aside>
   {% endif %}
 </div>
+<script src="/static/ask.js?v={{ asset_version }}" defer></script>
 {% endblock %}

@@ -29,6 +29,12 @@ FormText = Annotated[str, Form()]
 MAX_QUESTION = 300
 MAX_UPLOAD_BYTES = 200_000
 TOP_K = 5
+EXAMPLES = (
+    "Has the client talked about trouble sleeping?",
+    "What coping strategies have we tried?",
+    "How has her relationship with her sister changed?",
+    "What medication is she on?",
+)
 
 
 class AskInput(BaseModel):
@@ -118,6 +124,8 @@ def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
         "client": care.CLIENT,
         "method": "vector",
         "history": history.recent(settings, user["username"], care.CLIENT["id"]),
+        "sessions": request.app.state.rag.sessions(),
+        "examples": EXAMPLES,
         **extra,
     }
     if saved is not None:

@@ -203,7 +203,7 @@ def test_history_pin_delete_and_no_duplicates(client):
     again, token = _ask(client, "sertraline")
     assert client.get(f"/ask/{first}").status_code == 404  # replaced, not duplicated
     page = client.get(f"/ask/{again}").text
-    assert page.count(">sertraline</a>") == 1 and "Unpin" in page  # pin carried over
+    assert page.count(">sertraline</span>") == 1 and "Unpin" in page  # pin carried over
 
     _login(client, "colleague")
     token = _form_token(client.get("/ask"))

@@ -53,7 +53,7 @@ code{font-size:.9em;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.bloom-animated{display:none}.hero-mark .bloom-still{display:block}}
 
 /* controls */
-.button{display:inline-flex;align-items:center;justify-content:space-between;gap:28px;min-height:48px;padding:12px 22px;background:var(--accent);color:var(--ink);border:0;border-radius:999px;text-decoration:none;font-size:1.1rem;cursor:pointer;transition:background-color .2s}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:10px 24px;background:var(--accent);color:var(--ink);border:0;border-radius:999px;text-decoration:none;font-size:1.1rem;cursor:pointer;transition:background-color .2s}
 .button:hover{background:color-mix(in srgb,var(--accent) 82%,var(--ink))}
 .text-link{text-decoration:underline}
 
@@ -141,10 +141,6 @@ input[type=file]{display:block;margin:8px 0 16px;font:inherit}
 .profile-actions form{margin:0}
 .avatar{display:inline-grid;place-items:center;flex:none;width:52px;height:52px;border-radius:50%;background:var(--accent);color:var(--ink);font:500 1.2rem/1 var(--serif-display);letter-spacing:.04em}
 .avatar-lg{width:96px;height:96px;font-size:2.6rem}
-.badge,.chip-button{display:inline-flex;align-items:center;min-height:40px;padding:6px 16px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font-size:1rem}
-.chip-button{cursor:pointer}
-.chip-button:hover{border-color:var(--ink)}
-.button-quiet{background:var(--paper);border:1px solid var(--ink)}
 .client-row{display:flex;align-items:center;gap:14px;margin-bottom:18px}
 .client-row p{margin:0}
 .client-name{font-size:1.25rem}
@@ -187,7 +183,6 @@ input[type=file]{display:block;margin:8px 0 16px;font:inherit}
 .passage.is-open{outline:2px solid var(--ink);outline-offset:-1px}
 .passage header{align-items:center}
 .passage-id{font-family:ui-monospace,Menlo,monospace;font-size:.9rem;font-weight:600}
-.badge-cited{min-height:0;padding:2px 10px;font-size:.85rem;background:var(--accent);border-color:transparent}
 .passage.is-cited header strong::after{content:none}
 .context-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;align-self:start;scroll-margin-top:16px}
 .context-panel h2{font-size:1.6rem;margin-bottom:4px}
@@ -195,16 +190,13 @@ input[type=file]{display:block;margin:8px 0 16px;font:inherit}
 .context-panel .exchange:not(.is-focus){opacity:.7}
 .context-panel .exchange.is-focus{background:color-mix(in srgb,var(--accent) 28%,transparent);border-radius:8px;padding-inline:12px;opacity:1}
 @media (min-width:1000px){
-  .ask-layout{grid-template-columns:200px minmax(0,1fr);width:min(1360px,100vw - 64px);margin-inline:calc(50% - min(680px,50vw - 32px))}
+  .ask-layout{grid-template-columns:200px minmax(0,1fr)}
   .ask-layout.has-result{grid-template-columns:200px minmax(0,1fr) minmax(300px,380px)}
   .history{order:0;border-right:1px solid var(--line);padding-right:16px;align-self:stretch}
   .context-panel{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
 }
 .ask-main h2.eyebrow{max-width:none;font-family:var(--serif-text);font-size:.9rem}
 .ask-main .ask-form,.ask-main .examples{max-width:760px}
-@media (min-width:1000px){
-  .client-bar{width:min(1360px,100vw - 64px);margin-inline:calc(50% - min(680px,50vw - 32px))}
-}
 .ask-layout:not(.has-result){grid-template-columns:none}
 .example-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .example-list .chip-button{text-align:left;line-height:1.3}
@@ -217,3 +209,50 @@ input[type=file]{display:block;margin:8px 0 16px;font:inherit}
 @media (min-width:1000px){
   .ask-layout:not(.has-result){grid-template-columns:200px minmax(0,1fr) minmax(280px,340px)}
 }
+
+/* design pass: one container, one spacing scale, clear button roles */
+:root{--space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;--space-6:48px}
+.is-wide .wrap{max-width:1360px}
+input[type=radio],input[type=checkbox]{accent-color:var(--ink);width:18px;height:18px;margin:0}
+
+/* buttons: primary (filled), secondary (outline), suggestion (quiet) */
+.button-secondary{background:transparent;border:1.5px solid var(--ink)}
+.button-secondary:hover{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+.button-small{min-height:40px;padding:6px 18px;font-size:1rem}
+.button:focus-visible{outline-offset:3px;border-radius:999px}
+
+/* badges are labels, not buttons: small, filled, no border */
+.badge{display:inline-flex;align-items:center;padding:2px 10px;border-radius:6px;background:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--ink);font-size:.8rem;letter-spacing:.06em;line-height:1.6}
+.badge-cited{background:var(--accent)}
+
+/* client bar and layout share the header's edges */
+.client-bar{padding:var(--space-3) 0;margin:0;gap:var(--space-2) var(--space-4)}
+.ask-layout{gap:var(--space-5);padding-block:var(--space-5) var(--space-6)}
+.history .new-question{width:100%;margin:var(--space-2) 0 var(--space-3)}
+.history summary{margin-bottom:var(--space-2)}
+
+/* ask form rhythm: label 8, groups 24, action 32 */
+.ask-form label[for=question]{display:block;margin-bottom:var(--space-2)}
+.ask-form fieldset{margin-top:var(--space-4);gap:var(--space-2) var(--space-4)}
+.ask-form legend{margin-bottom:var(--space-2)}
+.ask-form fieldset label{gap:var(--space-2)}
+.ask-form .button{margin-top:var(--space-5)}
+
+/* suggestions: a separate block, quiet rows instead of crowded pills */
+.examples{margin-top:var(--space-6);padding-top:var(--space-4);border-top:1px solid var(--line);opacity:1}
+.examples-title{font:500 1.3rem/1.2 var(--serif-display);margin:0 0 var(--space-3);max-width:none}
+.example-list{display:grid;gap:var(--space-2);grid-template-columns:repeat(auto-fill,minmax(260px,1fr));margin:0}
+.suggestion{display:flex;align-items:center;width:100%;min-height:56px;padding:var(--space-2) var(--space-3);text-align:left;font:inherit;font-size:1rem;line-height:1.35;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:border-color .15s,background-color .15s}
+.suggestion:hover{border-color:var(--ink);background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
+.suggestion:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* home page actions */
+.profile-actions{gap:var(--space-3)}
+.card .button{margin-top:var(--space-2)}
+.card-foot{margin-top:var(--space-3)!important}
+@media (prefers-reduced-motion:reduce){.suggestion{transition:none}}
+/* header and footer rules stop at the content edge, like every other line */
+.site-header,.site-footer{--rule-inset:20px;border:0;background:linear-gradient(var(--line),var(--line)) no-repeat}
+.site-header{background-position:bottom center;background-size:calc(100% - 2 * var(--rule-inset)) 1px}
+.site-footer{background-position:top center;background-size:calc(100% - 2 * var(--rule-inset)) 1px}
+@media (min-width:760px){.site-header,.site-footer{--rule-inset:40px}}

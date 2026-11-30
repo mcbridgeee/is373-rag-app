@@ -14,10 +14,10 @@
       <p class="muted">{{ role_name }}{% if not is_admin and has_access %} · care team for {{ client.name }}{% endif %}</p>
     </div>
     <div class="profile-actions">
-      <span class="badge">{{ role_name | lower }}</span>
+      <span class="badge">{{ role_name }}</span>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button class="chip-button" type="submit">Log out</button>
+        <button class="button button-secondary button-small" type="submit">Log out</button>
       </form>
     </div>
   </section>
@@ -54,7 +54,7 @@
         <li><strong>Upload</strong> it here. A new version of a session replaces the old one.</li>
         <li><strong>Ask</strong> about it right away, with answers that cite the new passages.</li>
       </ol>
-      {% if has_access %}<a class="button button-quiet" href="/upload">Upload a transcript <span aria-hidden="true">→</span></a>{% endif %}
+      {% if has_access %}<a class="button button-secondary" href="/upload">Upload a transcript <span aria-hidden="true">→</span></a>{% endif %}
     </section>
     {% endif %}
 

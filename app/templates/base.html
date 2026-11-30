@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/brand.css">
   <link rel="stylesheet" href="/static/site.css?v={{ asset_version }}">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header wrap">
     <a class="wordmark" href="/" aria-label="{{ brand.name }} home"><img src="/static/logo.svg?v={{ asset_version }}" alt="" width="36" height="36">{{ brand.name }}</a>

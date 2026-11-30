@@ -7,6 +7,8 @@
   <span><span class="muted">Client</span> {{ client.name }}</span>
   <span><span class="muted">DOB</span> {{ client.dob }}</span>
   <span><span class="muted">MRN</span> {{ client.mrn }}</span>
+  <span><span class="muted">Sessions</span> {{ sessions | length }}</span>
+  {% if sessions %}<span><span class="muted">Last seen</span> {{ sessions[-1].session_date }}</span>{% endif %}
   <span class="badge">Fictional</span>
 </div>
 
@@ -21,7 +23,7 @@
     <ol class="history-list">
       {% for item in items %}
       <li{% if item.id == ask_id %} class="is-current"{% endif %}>
-        <a href="/ask/{{ item.id }}"{% if item.id == ask_id %} aria-current="page"{% endif %}>{{ item.question }}</a>
+        <a href="/ask/{{ item.id }}"{% if item.id == ask_id %} aria-current="page"{% endif %}><span class="q">{{ item.question }}</span></a>
         <div class="history-actions">
           <form method="post" action="/ask/{{ item.id }}/pin">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

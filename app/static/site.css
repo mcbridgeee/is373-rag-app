@@ -492,3 +492,13 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .home-header.is-slim .home-who p{font-size:.92rem}
 .auth-headline{text-wrap:balance}
 @media (max-width:599px){.brief-ask{flex-direction:column;align-items:stretch}.brief-ask .button{justify-content:center}.brief-actions .button{flex:1;justify-content:center}}
+
+/* login: the animated brain, centered above a centered message */
+.auth-brand{justify-items:center;text-align:center}
+.auth-mark{display:grid;place-items:center;width:160px}
+.auth-mark>*{grid-area:1/1}
+.auth-mark .bloom-animated,.auth-mark img{width:100%}
+.auth-mark .bloom-animated svg{display:block;width:100%;height:auto}
+.auth-headline{margin-inline:auto}
+.auth-points{justify-items:start;text-align:left;width:fit-content;max-width:100%}
+@media (prefers-reduced-motion:reduce){.auth-mark .bloom-still{display:block}}

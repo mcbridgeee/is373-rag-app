@@ -8,7 +8,7 @@
   <span><span class="muted">DOB</span> {{ client.dob }}</span>
   <span><span class="muted">MRN</span> {{ client.mrn }}</span>
   <span><span class="muted">Sessions</span> {{ sessions | length }}</span>
-  {% if sessions %}<span><span class="muted">Last seen</span> {{ sessions[-1].session_date }}</span>{% endif %}
+  {% if sessions %}<span><span class="muted">Last seen</span> {{ sessions[-1].session_date | day }}</span>{% endif %}
   <span class="badge">Fictional</span>
 </div>
 
@@ -84,8 +84,9 @@
       <textarea id="question" name="question" required minlength="3" maxlength="300"></textarea>
       <fieldset>
         <legend>Search by</legend>
-        <label><input type="radio" name="method" value="vector"{% if method != "keyword" %} checked{% endif %}> Meaning (vector)</label>
-        <label><input type="radio" name="method" value="keyword"{% if method == "keyword" %} checked{% endif %}> Exact words (keyword baseline)</label>
+        <label><input type="radio" name="method" value="hybrid"{% if method not in ("vector", "keyword") %} checked{% endif %}> Meaning and exact words (recommended)</label>
+        <label><input type="radio" name="method" value="vector"{% if method == "vector" %} checked{% endif %}> Meaning only (vector)</label>
+        <label><input type="radio" name="method" value="keyword"{% if method == "keyword" %} checked{% endif %}> Exact words only (keyword baseline)</label>
       </fieldset>
       <button class="button" type="submit">Ask <span aria-hidden="true">→</span></button>
     </form>
@@ -117,7 +118,7 @@
     {% if context %}
     <p class="eyebrow">in the transcript</p>
     <h2 id="context-title">{{ context.document.title }}</h2>
-    <p class="muted">{{ context.document.session_date }}</p>
+    <p class="muted">{{ context.document.session_date | day }}</p>
     {% for chunk in context.chunks %}
     <article class="exchange{% if chunk.id == context.id %} is-focus{% endif %}">
       <span class="id">{{ chunk.id }}{% if chunk.id == context.id %} · this passage{% endif %}</span>

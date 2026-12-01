@@ -14,14 +14,17 @@
   {% if generated_note is defined and generated_note %}<p class="answer-note muted">{{ generated_note }}</p>{% endif %}
 </section>
 {% if result.hits %}
-<h2 class="eyebrow">Evidence: passages retrieved ({{ "meaning" if method == "vector" else "exact words" }})</h2>
+{% set searched = {"vector": "meaning only", "keyword": "exact words only"}.get(method, "meaning and exact words") %}
+<h2 class="eyebrow">Evidence: the {{ result.hits | length }} closest passages ({{ searched }})</h2>
+<p class="muted evidence-key">Best match first. Passages marked “Used in answer” are the ones the answer cites; the rest were found but not used. The ID in brackets (like S02-C004 = session 2, exchange 4) is what the answer’s citations link to.</p>
 <ol class="passages">
   {% for hit in result.hits %}
   <li id="p-{{ hit.chunk.id }}" class="passage card{% if hit.chunk.id in cited %} is-cited{% endif %}{% if context and hit.chunk.id == context.id %} is-open{% endif %}">
     <header>
-      <a class="passage-id" href="{{ cite_link(hit.chunk.id) }}">p{{ loop.index }} · {{ hit.chunk.id }}</a>
-      <span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }} · starts {{ hit.chunk.start }}</span>
-      {% if hit.chunk.id in cited %}<span class="badge badge-cited">cited</span>{% endif %}
+      <span class="passage-rank">#{{ loop.index }}</span>
+      <span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date | day }} · {{ hit.chunk.start | clock }} into the session</span>
+      {% if hit.chunk.id in cited %}<span class="badge badge-cited">Used in answer</span>{% endif %}
+      <a class="passage-id" href="{{ cite_link(hit.chunk.id) }}" title="Show this passage in the transcript">[{{ hit.chunk.id }}]</a>
     </header>
     <pre>{{ hit.chunk.text }}</pre>
   </li>

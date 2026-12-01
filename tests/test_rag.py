@@ -141,6 +141,28 @@ def test_vector_search_filters_by_session_range(tmp_path):
     assert hits and all(4 <= h.chunk.session_number <= 6 for h in hits)
 
 
+def test_hybrid_merges_both_retrievers(tmp_path):
+    """Hybrid ranks by both lists, so exact-word hits and meaning hits both make it in."""
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    question = "Has the client mentioned sertraline?"
+    hits = index.hybrid(question, k=8)
+    ids = [h.chunk.id for h in hits]
+    assert len(ids) == 8 == len(set(ids))
+    assert all(h.method == "hybrid" for h in hits)
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
+    assert index.keyword(question, k=1)[0].chunk.id in ids
+    assert index.vector(question, k=1)[0].chunk.id in ids
+    assert index.retrieve(question)[0].method == "hybrid"
+
+
+def test_hybrid_still_answers_when_keyword_finds_nothing(tmp_path):
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    assert index.keyword("What is the client's diagnosis?") == []
+    assert len(index.hybrid("What is the client's diagnosis?", k=8)) == 8
+
+
 # ---- answers -------------------------------------------------------------
 
 
@@ -263,3 +285,36 @@ def test_static_files_are_versioned_and_rechecked(client):
     assert f"/static/site.css?v={version}" in page
     assert f"/static/logo.svg?v={version}" in page
     assert client.get("/static/site.css").headers["cache-control"] == "no-cache"
+
+
+def test_evidence_cards_use_plain_words(client, monkeypatch):
+    """Rank, readable date and time, and "Used in answer" instead of p1 / cited."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setattr(
+        answering,
+        "_call_groq",
+        lambda question, hits, key: f"She started it [{hits[0].chunk.id}].",
+    )
+    _login(client)
+    page = client.get("/ask")
+    token = page.text.split('name="csrf_token" value="')[1].split('"')[0]
+    response = client.post("/ask", data={"question": "sertraline", "csrf_token": token})
+    assert response.status_code == 200
+    html = response.text
+    assert "meaning and exact words" in html
+    assert "#1</span>" in html and "#8</span>" in html and "#9</span>" not in html
+    assert "Used in answer" in html and ">cited<" not in html
+    assert "into the session" in html and ", 2026 ·" in html
+
+
+def test_readable_date_and_time():
+    from app.main import (  # pylint: disable=import-outside-toplevel
+        readable_date,
+        readable_time,
+    )
+
+    assert readable_date("2026-09-14") == "Sep 14, 2026"
+    assert readable_date("not a date") == "not a date"
+    assert readable_time("00:01:03") == "1:03"
+    assert readable_time("01:02:03") == "1:02:03"
+    assert readable_time("1:03") == "1:03"

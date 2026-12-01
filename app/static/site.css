@@ -502,3 +502,8 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .auth-headline{margin-inline:auto}
 .auth-points{justify-items:start;text-align:left;width:fit-content;max-width:100%}
 @media (prefers-reduced-motion:reduce){.auth-mark .bloom-still{display:block}}
+
+/* evidence cards: rank first, plain-word place in the session, ID last and quiet */
+.evidence-key{font-size:.88rem;margin:0 0 var(--space-2)}
+.passage-rank{font-weight:700}
+.passage header .passage-id{margin-left:auto;font-weight:400;font-size:.82rem}

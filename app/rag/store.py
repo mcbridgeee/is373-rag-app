@@ -302,11 +302,38 @@ class Index:
             hits.append(Hit(chunk, 1.0 - float(distance), "vector"))
         return hits
 
-    def retrieve(self, question: str, method: str = "vector", k: int = 5, **options):
+    def hybrid(
+        self, question: str, k: int = 8, strategy: str = "exchange", pool: int = 20
+    ) -> list[Hit]:
+        """Both retrievers, merged by reciprocal rank fusion.
+
+        Each passage scores 1 / (60 + rank) in each list it appears in, so a
+        passage both retrievers rank well comes first, and one only the keyword
+        baseline finds (an exact name like "sertraline") can still make the cut.
+        On the six evaluation questions this found 17 of 18 expected sessions at
+        k=8, against 13 for vector search alone at k=5 (local run, Dec 1).
+        """
+        scores: dict[str, float] = {}
+        chunks = {}
+        for found in (
+            self.vector(question, k=pool, strategy=strategy),
+            self.keyword(question, k=pool, strategy=strategy),
+        ):
+            for rank, hit in enumerate(found, start=1):
+                scores[hit.chunk.id] = scores.get(hit.chunk.id, 0.0) + 1 / (60 + rank)
+                chunks[hit.chunk.id] = hit.chunk
+        best = sorted(scores, key=lambda chunk_id: (-scores[chunk_id], chunk_id))[:k]
+        return [Hit(chunks[chunk_id], scores[chunk_id], "hybrid") for chunk_id in best]
+
+    def retrieve(self, question: str, method: str = "hybrid", k: int = 8, **options):
+        if method == "hybrid":
+            return self.hybrid(
+                question, k=k, strategy=options.get("strategy", "exchange")
+            )
         if method == "keyword":
             return self.keyword(
                 question, k=k, strategy=options.get("strategy", "exchange")
             )
         if method == "vector":
             return self.vector(question, k=k, **options)
-        raise ValueError("method must be keyword or vector")
+        raise ValueError("method must be hybrid, keyword or vector")

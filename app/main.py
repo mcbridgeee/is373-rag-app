@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import branding, database, security, history
 from app import care
-from app.features import accounts, ask, demo, roles
+from app.features import accounts, ask, demo, memory, roles
 from app.rag import people
 from app.rag.store import Index
 from app.settings import Settings
@@ -83,6 +83,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     application.include_router(roles.router)
     application.include_router(ask.router)
     application.include_router(demo.router)
+    application.include_router(memory.router)
     application.state.feature_flags = lambda: {
         "accounts": any(route.path == "/api/me" for route in accounts.router.routes),
         "roles": any(route.path == "/api/admin" for route in roles.router.routes),

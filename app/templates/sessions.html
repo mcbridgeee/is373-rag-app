@@ -7,5 +7,6 @@
   <ul class="session-list">
     {% for s in sessions %}<li><a href="/sessions/{{ s.id }}">{{ s.title }}</a><span>{{ s.session_date }}</span></li>{% endfor %}
   </ul>
+  <p class="muted">Throughline notes who {{ client.name.split()[0] }} talks about in these sessions. <a class="text-link" href="/memory">Review memory</a></p>
 </section>
 {% endblock %}

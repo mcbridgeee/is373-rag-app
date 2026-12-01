@@ -84,6 +84,13 @@ class Index:
                     role TEXT NOT NULL,
                     PRIMARY KEY (session_id, name)
                 );
+                CREATE TABLE IF NOT EXISTS people_edits (
+                    name TEXT PRIMARY KEY,
+                    role TEXT,
+                    hidden INTEGER NOT NULL DEFAULT 0,
+                    edited_by TEXT NOT NULL,
+                    edited_at INTEGER NOT NULL
+                );
                 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
                     text, chunk_id UNINDEXED, strategy UNINDEXED,
                     tokenize = 'porter unicode61'
@@ -274,7 +281,9 @@ class Index:
                 )
             ]
 
-    def save_people(self, session_id: str, content_hash: str, people: list[dict]) -> None:
+    def save_people(
+        self, session_id: str, content_hash: str, people: list[dict]
+    ) -> None:
         with self._connect() as db:
             db.execute("DELETE FROM people WHERE session_id = ?", (session_id,))
             db.executemany(
@@ -286,20 +295,73 @@ class Index:
                 (session_id, content_hash),
             )
 
-    def people(self) -> list[dict]:
-        """Everyone mentioned across sessions, with their most common role."""
+    def people(self, include_hidden: bool = False) -> list[dict]:
+        """Everyone in memory: what was learned, with a therapist's edits on top.
+
+        Each person has name, role, sessions (where the name appears), source
+        ("learned", "edited" or "added"), hidden, and who last edited them.
+        A forgotten person is left out unless include_hidden is set; search
+        never sees them. Edits are keyed by name, so they outlive re-learning.
+        """
         with self._connect() as db:
             rows = db.execute(
                 """SELECT name, role, COUNT(*) AS n, GROUP_CONCAT(session_id) AS sessions
                    FROM people GROUP BY name, role ORDER BY name, n DESC"""
             ).fetchall()
-        best = {}
+            edits = {
+                r["name"]: dict(r) for r in db.execute("SELECT * FROM people_edits")
+            }
+            bodies = db.execute("SELECT id, body FROM documents").fetchall()
+        found = {}
         for r in rows:
-            best.setdefault(
+            found.setdefault(
                 r["name"],
-                {"name": r["name"], "role": r["role"], "sessions": sorted(r["sessions"].split(","))},
+                {
+                    "name": r["name"],
+                    "role": r["role"],
+                    "sessions": sorted(r["sessions"].split(",")),
+                    "source": "learned",
+                },
             )
-        return sorted(best.values(), key=lambda p: (-len(p["sessions"]), p["name"]))
+        for name, edit in edits.items():
+            person = found.get(name)
+            if person is None:
+                person = {
+                    "name": name,
+                    "role": edit["role"] or "",
+                    "sessions": sorted(d["id"] for d in bodies if name in d["body"]),
+                    "source": "added",
+                }
+                found[name] = person
+            elif edit["role"] and edit["role"] != person["role"]:
+                person.update(role=edit["role"], source="edited")
+            person.update(
+                hidden=bool(edit["hidden"]),
+                edited_by=edit["edited_by"],
+                edited_at=edit["edited_at"],
+            )
+        people = [
+            {"hidden": False, "edited_by": None, "edited_at": None, **p}
+            for p in found.values()
+        ]
+        if not include_hidden:
+            people = [p for p in people if not p["hidden"]]
+        return sorted(people, key=lambda p: (-len(p["sessions"]), p["name"]))
+
+    def edit_person(
+        self, name: str, editor: str, role: str | None = None, hidden: bool = False
+    ) -> None:
+        """Correct a role, add someone, forget them (hidden) or bring them back."""
+        with self._connect() as db:
+            current = db.execute(
+                "SELECT role FROM people_edits WHERE name = ?", (name,)
+            ).fetchone()
+            if role is None and current is not None:
+                role = current["role"]
+            db.execute(
+                "INSERT OR REPLACE INTO people_edits VALUES (?, ?, ?, ?, ?)",
+                (name, role, int(hidden), editor, int(time.time())),
+            )
 
     def keyword(
         self, question: str, k: int = 5, strategy: str = "exchange"

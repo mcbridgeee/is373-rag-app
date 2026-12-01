@@ -507,3 +507,22 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .evidence-key{font-size:.88rem;margin:0 0 var(--space-2)}
 .passage-rank{font-weight:700}
 .passage header .passage-id{margin-left:auto;font-weight:400;font-size:.82rem}
+
+/* memory: a quiet, editable list of who the client talks about */
+.memory-intro{max-width:62ch}
+.memory-list{list-style:none;margin:0 0 var(--space-4);padding:0}
+.memory-list li{border-bottom:1px solid var(--line)}
+.memory-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:12px 0}
+.memory-who{flex:1 1 220px;display:flex;flex-direction:column;gap:2px}
+.memory-meta{font-size:.85rem}
+.memory-role{width:9rem}
+.memory-row label{display:flex;flex-direction:column;gap:4px;font-size:.9rem}
+.button-link{background:none;border:0;padding:6px 4px;color:var(--ink);text-decoration:underline;cursor:pointer;font:inherit;font-size:.9rem;opacity:.75}
+.button-link:hover{opacity:1}
+.memory-add{margin-top:var(--space-3)}
+.memory-add summary{cursor:pointer;font-weight:600}
+.memory{max-width:760px;margin:40px auto}
+.memory-intro{margin:8px 0 var(--space-4);font-size:1rem}
+.memory .home-label{margin-top:var(--space-4)}
+.memory input{min-height:40px;padding:8px 10px;border:1px solid var(--ink);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.memory-meta a{text-decoration:underline}

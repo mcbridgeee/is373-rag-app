@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Memory · {{ brand.name }}{% endblock %}
+{% set first = client.name.split()[0] %}
+{% set shown = people | rejectattr("hidden") | list %}
+{% set forgotten = people | selectattr("hidden") | list %}
+{% block content %}
+<section class="memory" aria-labelledby="memory-title">
+  <p class="eyebrow">client: {{ client.label }}</p>
+  <h1 id="memory-title">What Throughline remembers</h1>
+  <p class="muted memory-intro">When a transcript is added, Throughline notes who {{ first }} talks about. Search uses this, so asking about “her sister” also looks for the name. Fix anything that's wrong: your changes stay even when a session is uploaded again. Answers still come only from the transcripts.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if saved %}<p class="notice" role="status">Saved {{ saved }}.</p>{% endif %}
+
+  <h2 class="home-label">People {{ first }} mentions</h2>
+  {% if shown %}
+  <ul class="memory-list">
+    {% for p in shown %}
+    <li>
+      <form method="post" action="/memory" class="memory-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="name" value="{{ p.name }}">
+        <div class="memory-who">
+          <strong>{{ p.name }}</strong>
+          <span class="muted memory-meta">
+            {% if p.sessions %}Sessions {% for s in p.sessions %}<a href="/sessions/{{ s }}">{{ s[1:] | int }}</a>{{ ", " if not loop.last }}{% endfor %}{% else %}Not named in a transcript{% endif %}
+            · {% if p.source == "learned" %}learned{% elif p.source == "added" %}added by {{ p.edited_by }}{% else %}corrected by {{ p.edited_by }}{% endif %}
+          </span>
+        </div>
+        <label class="visually-hidden" for="role-{{ loop.index }}">Who {{ p.name }} is to {{ first }}</label>
+        <input id="role-{{ loop.index }}" class="memory-role" name="role" value="{{ p.role }}" maxlength="20" autocomplete="off" required>
+        <button class="button button-secondary button-small" type="submit" name="action" value="save">Save</button>
+        <button class="button-link" type="submit" name="action" value="forget" formnovalidate aria-label="Forget {{ p.name }}">Forget</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing yet. People are noted when a transcript is added and the answer service is on.</p>
+  {% endif %}
+
+  <details class="memory-add"{% if draft %} open{% endif %}>
+    <summary>Add someone Throughline missed</summary>
+    <form method="post" action="/memory" class="memory-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Name <input name="name" value="{{ draft or '' }}" maxlength="40" required autocomplete="off"></label>
+      <label>Who they are <input name="role" maxlength="20" placeholder="e.g. boss" required autocomplete="off"></label>
+      <button class="button button-small" type="submit" name="action" value="save">Add</button>
+    </form>
+  </details>
+
+  {% if forgotten %}
+  <details class="memory-add">
+    <summary>Forgotten ({{ forgotten | length }})</summary>
+    <ul class="memory-list">
+      {% for p in forgotten %}
+      <li>
+        <form method="post" action="/memory" class="memory-row">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="name" value="{{ p.name }}">
+          <div class="memory-who"><strong>{{ p.name }}</strong><span class="muted memory-meta">{{ p.role }} · forgotten by {{ p.edited_by }}, not used in search</span></div>
+          <button class="button button-secondary button-small" type="submit" name="action" value="restore">Restore</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

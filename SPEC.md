@@ -98,7 +98,7 @@ Local run, Dec 1, real all-MiniLM-L6-v2 embeddings, retrieval only: expected ses
 
 **Why:** questions use roles ("her sister"), but the transcripts mostly use names ("Ashley"). Hard-coding "Ashley = sister" wouldn't carry over to a new client.
 
-**Scope:** when a transcript is imported or uploaded, one model call lists the people it mentions with a one-word role. The list is stored per session version, so an unchanged session is never sent again. A question that uses a role gets the name added before searching, and the signed-in home page shows the list. Names the model returns that aren't in the transcript are dropped. Without a Groq key nothing is extracted and search works as before.
+**Scope:** when a transcript is imported or uploaded, one model call lists the people it mentions with a one-word role. The list is stored per session version, so an unchanged session is never sent again. A question that uses a role gets the name added before searching. The list lives on a Memory page (`/memory`, care team only), linked quietly from the home and Sessions pages rather than shown on the home page. There a therapist can correct a role, add someone the model missed, or forget someone (search stops using them). Edits are stored by name with who made them and when, sit on top of what was learned, and survive a session being re-learned. Names the model returns that aren't in the transcript are dropped. Without a Groq key nothing is extracted and search works as before.
 
 **Evidence:** tests with a stand-in extractor (extraction runs once per session, unknown names are dropped, role words expand). Not yet run against Groq: the first deploy with the key makes six calls at startup.
 

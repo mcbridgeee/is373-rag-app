@@ -7,7 +7,7 @@
   <p class="muted">When a transcript is added, the AI notes the people {{ client.name.split()[0] }} talks about. Search uses this list, so a question about "her sister" also finds passages that only say the name. Fix anything it got wrong; your changes are kept when transcripts are re-read.</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
-  <h2 class="home-label">People</h2>
+  <h2 class="home-label memory-label">People</h2>
   {% if people %}
   <ul class="memory-list">
     {% for p in people %}

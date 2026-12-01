@@ -1,5 +1,7 @@
 """APP-002 accounts: the JSON API and browser forms share prepared security helpers."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import re
 from typing import Annotated
 
@@ -193,6 +195,19 @@ def dashboard(request: Request):
     return _page(request, "dashboard.html", **_home(request, user))
 
 
+def _greeting() -> dict:
+    """Today's date and a time-of-day greeting, in the practice's time zone."""
+    now = datetime.now(ZoneInfo("America/New_York"))
+    part = "morning" if now.hour < 12 else "afternoon" if now.hour < 18 else "evening"
+    return {"today": f"{now:%A}, {now:%B} {now.day}", "greeting": f"Good {part}"}
+
+
+def _long_date(iso: str) -> str:
+    """2026-10-12 -> October 12."""
+    day = datetime.strptime(iso, "%Y-%m-%d")
+    return f"{day:%B} {day.day}"
+
+
 def _home(request, user):
     """What the signed-in home shows: who you are, your client, and your recent work."""
     from app import care, history  # pylint: disable=import-outside-toplevel
@@ -206,11 +221,15 @@ def _home(request, user):
         "recent": [],
         "counts": {"asked": 0, "pinned": 0},
         "examples": EXAMPLES[:3],
+        "notes": care.SESSION_NOTES,
+        **_greeting(),
     }
     if user["role"] != "admin":
         context["has_access"] = care.has_access(settings, user["username"])
         if context["has_access"]:
             context["sessions"] = request.app.state.rag.sessions()
+            for session in context["sessions"]:
+                session["long_date"] = _long_date(session["session_date"])
             context["recent"] = history.recent(
                 settings, user["username"], care.CLIENT["id"]
             )[:5]

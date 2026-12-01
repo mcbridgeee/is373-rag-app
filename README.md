@@ -71,6 +71,31 @@ The droplet already runs Traefik from the class hosting stack, so this app joins
 
 3. To update later: `git pull && docker compose up -d --build`. The indexes live in the `rag-data` volume, so they survive restarts, and unchanged transcripts are skipped on startup.
 
+### Check a restart
+
+`/health` reports the number of sessions and stored chunks, and what the last startup import did to each transcript. Read it, restart, and read it again:
+
+```sh
+curl -s https://rag.bmctiernan.com/health
+sudo docker compose restart app
+curl -s https://rag.bmctiernan.com/health
+```
+
+After a restart the counts should match and `startup_import` should say every session was `unchanged`, which also shows that repeating an import adds no duplicates.
+
+## Versions
+
+| Part | Version |
+| --- | --- |
+| Python | 3.12 (`python:3.12-slim` image) |
+| Web framework | FastAPI 0.162.0, Uvicorn 0.54.0 |
+| Vector database | Chroma 1.5.9, stored in the `rag-data` Docker volume |
+| Keyword search | SQLite FTS5 (built into Python's SQLite) |
+| Embedding model | all-MiniLM-L6-v2 (Chroma's default ONNX model, baked into the image) |
+| Generation model | `openai/gpt-oss-20b` on Groq's free tier, temperature 0, 500 output tokens at most |
+
+The full list of pinned libraries is in `requirements.txt`. `/health` also shows the generation model the server is using.
+
 ## Evaluation
 
 `scripts/evaluate.py` runs the six planned questions (Q1 to Q6) through the keyword baseline, vector search with exchange chunks, and vector search with fixed chunks, then records which sessions each one retrieved against the sessions I planted the answers in. Run it in the container so it uses the real embedding model:

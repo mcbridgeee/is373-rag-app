@@ -15,7 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import branding, database, security, history
 from app import care
 from app.features import accounts, ask, demo, roles
-from app.rag import people
+from app.rag import answer, people
 from app.rag.store import Index
 from app.settings import Settings
 
@@ -51,11 +51,11 @@ def create_app(settings=None, embedder=None, import_vectors=True):
         connection.executescript(care.SCHEMA)
         connection.executescript(history.SCHEMA)
     rag = Index(settings.rag_dir, embedder=embedder)
-    rag.import_directory(settings.corpus, vectors=import_vectors)
+    imported = rag.import_directory(settings.corpus, vectors=import_vectors)
     # Uploaded versions win over the bundled ones, so a restart keeps them.
     uploaded = settings.rag_dir.parent / "uploads"
     if uploaded.is_dir():
-        rag.import_directory(uploaded, vectors=import_vectors)
+        imported.update(rag.import_directory(uploaded, vectors=import_vectors))
     # Learn who each new or changed session mentions (needs GROQ_API_KEY; one call each).
     people.fill(rag)
     application = FastAPI(title="Throughline", docs_url=None, redoc_url=None)
@@ -137,7 +137,22 @@ def create_app(settings=None, embedder=None, import_vectors=True):
 
     @application.get("/health")
     def health():
-        return {"status": "ok", "mode": settings.mode}
+        # Counts and the startup import result let a restart or a repeated
+        # import be checked on the hosted app without logging in.
+        outcomes = {}
+        for outcome in imported.values():
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+        return {
+            "status": "ok",
+            "mode": settings.mode,
+            "sessions": len(rag.sessions()),
+            "chunks": {
+                "exchange": rag.chunk_count("exchange"),
+                "fixed": rag.chunk_count("fixed"),
+            },
+            "startup_import": outcomes,
+            "model": answer.model_name(),
+        }
 
     @application.get("/brand.css", include_in_schema=False)
     def brand_css():

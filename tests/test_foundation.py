@@ -18,7 +18,26 @@ def test_home_and_health_are_real_routes(client):
     assert client.get("/docs").status_code == 200
     assert "cdn.jsdelivr" not in client.get("/docs").text
     assert "/health" in client.get("/openapi.json").json()["paths"]
-    assert client.get("/health").json() == {"status": "ok", "mode": "development"}
+    health = client.get("/health").json()
+    assert health["status"] == "ok" and health["mode"] == "development"
+    assert health["sessions"] == 6
+    assert health["chunks"]["exchange"] > 0 and health["chunks"]["fixed"] > 0
+    assert health["startup_import"] == {"added": 6}
+
+
+def test_restart_keeps_data_and_repeat_import_changes_nothing(settings):
+    """A second start on the same data folder imports nothing and keeps every chunk."""
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+
+    def start():
+        with TestClient(create_app(settings), base_url=settings.origin) as browser:
+            return browser.get("/health").json()
+
+    first, second = start(), start()
+    assert first["startup_import"] == {"added": 6}
+    assert second["startup_import"] == {"unchanged": 6}
+    assert second["chunks"] == first["chunks"] and second["sessions"] == 6
 
 
 def test_unknown_route_and_security_headers(client):

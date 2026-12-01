@@ -15,7 +15,9 @@ corpus/S0x.md
            and, for the chunking experiment, fixed 500-character chunks (S02-F003)
   → store: SQLite FTS5 for the keyword baseline, Chroma with all-MiniLM-L6-v2 for vector search
   → upload (therapists with access): a new or changed session replaces its old passages; an identical one changes nothing
-  → ask (therapists with access): retrieve the top 8 passages, by default blending meaning and exact words (hybrid); either one alone is still selectable for comparison
+  → people: when a session is added, the model lists who it mentions and their role ("Ashley: sister")
+  → ask (therapists with access): retrieve the top 8 passages, by default blending meaning and exact words (hybrid); either one alone is still selectable for comparison;
+           a question that uses a role ("her sister") also searches the name
   → answer: Groq (openai/gpt-oss-20b) answers from those passages only, citing [S02-C004]
   → check: citations to passages that weren't retrieved, or no citations at all, show a warning
 ```

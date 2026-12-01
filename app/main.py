@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app import branding, database, security, history
 from app import care
 from app.features import accounts, ask, demo, roles
+from app.rag import people
 from app.rag.store import Index
 from app.settings import Settings
 
@@ -55,6 +56,8 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     uploaded = settings.rag_dir.parent / "uploads"
     if uploaded.is_dir():
         rag.import_directory(uploaded, vectors=import_vectors)
+    # Learn who each new or changed session mentions (needs GROQ_API_KEY; one call each).
+    people.fill(rag)
     application = FastAPI(title="Throughline", docs_url=None, redoc_url=None)
     application.state.rag = rag
     application.add_middleware(

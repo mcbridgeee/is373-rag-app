@@ -27,6 +27,7 @@ CLIENT = {
     "dob": "1997-04-18",
     "mrn": "DEMO-0001",
 }
+
 # One-line notes for the home page, written by hand from each fictional session.
 SESSION_NOTES = {
     "S01": "Intake: work stress, first panic attack at work, sister Ashley",

@@ -6,6 +6,7 @@ Q1-Q6 quality is measured with the real model by scripts/evaluate.py.
 """
 
 from dataclasses import replace
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -318,3 +319,76 @@ def test_readable_date_and_time():
     assert readable_time("00:01:03") == "1:03"
     assert readable_time("01:02:03") == "1:02:03"
     assert readable_time("1:03") == "1:03"
+
+
+def test_people_are_learned_once_per_session_and_used_for_search(tmp_path):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    calls = []
+
+    def fake_model(body):
+        calls.append(body)
+        found = [{"name": "Ashley", "role": "sister"}] if "Ashley" in body else []
+        # Names that are not in the transcript, and roles that are not one word, are dropped.
+        found += [{"name": "Zed", "role": "boss"}, {"name": "Dr. Patel", "role": "primary care"}]
+        return json.dumps({"people": found})
+
+    assert people.fill(index, extract=fake_model) == 6
+    assert people.fill(index, extract=fake_model) == 0  # nothing new to learn
+    assert len(calls) == 6
+    learned = index.people()
+    assert [p["name"] for p in learned] == ["Ashley"] and learned[0]["role"] == "sister"
+    assert people.expand("How is her sister?", learned) == "How is her sister? Ashley"
+    assert people.expand("How are her sisters?", learned) == "How are her sisters? Ashley"
+    assert people.expand("Did Ashley, her sister, call?", learned) == "Did Ashley, her sister, call?"
+    assert people.expand("What about work?", learned) == "What about work?"
+
+
+def test_people_need_a_key_or_an_extractor(tmp_path, monkeypatch):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    assert people.fill(index) == 0 and index.people() == []
+    assert people.clean("not json", "Ashley") == []
+
+
+
+def test_therapist_edits_to_memory_win_and_survive_relearning(tmp_path):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    found = '{"people": [{"name": "Ashley", "role": "sister"}, {"name": "Dr. Patel", "role": "psychiatrist"}]}'
+    people.fill(index, extract=lambda body: found)
+    index.edit_person("Ashley", "therapist", role="sibling")
+    index.edit_person("Dr. Patel", "therapist", hidden=True)
+    index.edit_person("Rosa", "therapist", role="aunt")
+    by_name = {p["name"]: p for p in index.people()}
+    assert by_name["Ashley"]["role"] == "sibling" and by_name["Ashley"]["source"] == "edited"
+    assert by_name["Rosa"]["source"] == "added" and "Dr. Patel" not in by_name
+    assert [p["name"] for p in index.people(hidden=True)] == ["Dr. Patel"]
+    index.save_people("S01", "new-hash", [{"name": "Ashley", "role": "sister"}])
+    assert {p["name"]: p["role"] for p in index.people()}["Ashley"] == "sibling"
+    assert index.forget_edit("Ashley")
+    assert {p["name"]: p["role"] for p in index.people()}["Ashley"] == "sister"
+
+
+def test_memory_page_edits_people(client):
+    token = _login(client)
+    page = client.get("/memory")
+    assert page.status_code == 200 and "What Throughline remembers" in page.text
+    added = client.post(
+        "/memory", data={"action": "add", "name": "Rosa", "role": "aunt", "csrf_token": token}
+    )
+    assert added.status_code == 200 and "Rosa" in added.text  # followed the redirect
+    bad = client.post(
+        "/memory", data={"action": "add", "name": "Rosa", "role": "Aunt Rosa", "csrf_token": token}
+    )
+    assert bad.status_code == 422
+    client.post("/memory", data={"action": "remove", "name": "Rosa", "csrf_token": token})
+    assert "Rosa" not in client.get("/memory").text
+    assert "/memory" in client.get("/dashboard").text

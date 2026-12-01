@@ -94,6 +94,14 @@ Local run, Dec 1, real all-MiniLM-L6-v2 embeddings, retrieval only: expected ses
 
 **Scope:** from Ann's peer review. Partial recall per question; a session ranked 6th to 10th is a limit miss, one outside the top 10 a retrieval miss. Issue [#11](https://github.com/mcbridgeee/is373-rag-app/issues/11).
 
+## RAG-010 · People the app learns from each session
+
+**Why:** questions use roles ("her sister"), but the transcripts mostly use names ("Ashley"). Hard-coding "Ashley = sister" wouldn't carry over to a new client.
+
+**Scope:** when a transcript is imported or uploaded, one model call lists the people it mentions with a one-word role. The list is stored per session version, so an unchanged session is never sent again. A question that uses a role gets the name added before searching, and the signed-in home page shows the list. Names the model returns that aren't in the transcript are dropped. Without a Groq key nothing is extracted and search works as before.
+
+**Evidence:** tests with a stand-in extractor (extraction runs once per session, unknown names are dropped, role words expand). Not yet run against Groq: the first deploy with the key makes six calls at startup.
+
 ## RAG-009 · Restart check and versions (pending)
 
 **Scope:** restart the app and confirm stored sessions remain, including an uploaded one; record model and library versions. Issue [#12](https://github.com/mcbridgeee/is373-rag-app/issues/12).

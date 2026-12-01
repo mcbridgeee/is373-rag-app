@@ -32,7 +32,7 @@ import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.rag import answer as answering  # pylint: disable=wrong-import-position
+from app.rag import answer as answering, people  # pylint: disable=wrong-import-position
 from app.rag.store import Index  # pylint: disable=wrong-import-position
 from app.settings import Settings  # pylint: disable=wrong-import-position
 
@@ -93,7 +93,7 @@ def recall(found: set, expected: list) -> dict:
 
 def run_retrievers(index: Index, question: str, k: int) -> dict:
     runs = {
-        "hybrid": index.hybrid(question, k=k),
+        "hybrid": index.hybrid(people.expand(question, index.people()), k=k),
         "keyword": index.keyword(question, k=k),
         "vector": index.vector(question, k=k),
         "vector_fixed": index.vector(question, k=k, strategy="fixed"),

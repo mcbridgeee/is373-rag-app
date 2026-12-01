@@ -61,7 +61,7 @@
       <form class="brief-ask" method="post" action="/ask" data-busy-label="Searching…" aria-labelledby="quick-title">
         <h3 id="quick-title" class="visually-hidden">Ask about {{ client.name.split()[0] }}</h3>
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="method" value="vector">
+        <input type="hidden" name="method" value="hybrid">
         <label for="question" class="visually-hidden">Your question about {{ client.name.split()[0] }}</label>
         <textarea id="question" name="question" required minlength="3" maxlength="300" rows="1" placeholder="Ask about {{ client.name.split()[0] }}'s sessions…"></textarea>
         <button class="button" type="submit">Ask <span aria-hidden="true">→</span></button>
@@ -77,8 +77,9 @@
         <ol class="timeline home-timeline">
           {% for s in sessions | reverse %}<li><a href="/sessions/{{ s.id }}">Session {{ s.session_number }}</a><span class="muted">{{ s.session_date }}</span></li>{% endfor %}
         </ol>
-        <p class="home-upload muted">Have a new session? <a class="text-link" href="/upload">Upload a transcript</a></p>
+        <p class="home-upload muted">Have a new session? <a class="text-link" href="/upload">Upload a transcript</a> · <a class="text-link" href="/memory">Memory</a></p>
       </section>
+
 
       <section aria-labelledby="recent-q-title">
         <div class="card-head">

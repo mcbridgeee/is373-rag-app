@@ -1,5 +1,6 @@
 """Answer only from retrieved passages, cite them, and say so when they don't cover it."""
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late
 from dataclasses import dataclass, field
 import os
 import re
@@ -13,6 +14,19 @@ CITATION = re.compile(r"\[(S\d{2}-[CF]\d{3})\]")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_OUTPUT_TOKENS = 500
+# Each request gives up after 15 s without data; the whole answer after 25 s,
+# so the Ask button can never spin forever on a slow or stuck model call.
+REQUEST_TIMEOUT = httpx.Timeout(15.0, connect=5.0)
+ANSWER_DEADLINE = 25.0
+NO_RESPONSE = (
+    "The answer service didn't respond in time. The passages below are what "
+    "retrieval found."
+)
+EMPTY_RESPONSE = (
+    "The answer service returned no answer. The passages below are what "
+    "retrieval found."
+)
+_calls = ThreadPoolExecutor(max_workers=4, thread_name_prefix="groq")
 
 SYSTEM_PROMPT = f"""You help a therapist recall what one client said in past sessions.
 You get numbered transcript passages. Answer ONLY from those passages.
@@ -74,13 +88,14 @@ def _call_groq(question: str, hits: list[Hit], key: str) -> str:
         ],
     }
     headers = {"Authorization": f"Bearer {key}"}
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=REQUEST_TIMEOUT) as client:
         response = client.post(GROQ_URL, json=body, headers=headers)
         if response.status_code == 400:
             body.pop("reasoning_effort", None)
             response = client.post(GROQ_URL, json=body, headers=headers)
         response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"].strip()
+    # A reasoning model that runs out of tokens can return no content at all.
+    return (response.json()["choices"][0]["message"].get("content") or "").strip()
 
 
 def check_citations(text: str, hits: list[Hit]) -> tuple[list[str], list[str]]:
@@ -109,17 +124,15 @@ def answer(question: str, hits: list[Hit], generate=None) -> Answer:
             "The passages below are what retrieval found.",
             hits=hits,
         )
+    call = generate or (lambda q, h: _call_groq(q, h, key))
     try:
-        if generate is not None:
-            text = generate(question, hits)
-        else:
-            text = _call_groq(question, hits, key)
-    except (httpx.HTTPError, KeyError, IndexError):
-        return Answer(
-            text="The answer service didn't respond. The passages below are what "
-            "retrieval found.",
-            hits=hits,
-        )
+        text = _calls.submit(call, question, hits).result(timeout=ANSWER_DEADLINE)
+    except Late:
+        return Answer(text=NO_RESPONSE, hits=hits)
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return Answer(text=NO_RESPONSE, hits=hits)
+    if not text:
+        return Answer(text=EMPTY_RESPONSE, hits=hits)
     cited, warnings = check_citations(text, hits)
     return Answer(
         text=text,

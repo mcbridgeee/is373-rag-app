@@ -478,3 +478,8 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .home-note{margin:var(--space-6) 0 0;font-size:.9rem}
 @media (min-width:760px){.chart-band{grid-template-columns:auto 1fr;align-items:center}.chart-facts{justify-content:flex-end}}
 @media (min-width:900px){.home-cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--space-6)}}
+
+/* login: serif headline, checks that hang */
+.auth-headline{font-family:var(--font-display);font-weight:500;font-size:1.9rem;line-height:1.15;letter-spacing:-.01em}
+.auth-points li{position:relative;padding-left:1.5em}
+.auth-points li::before{position:absolute;left:0}

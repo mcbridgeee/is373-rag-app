@@ -10,13 +10,27 @@ document.querySelectorAll("[data-question]").forEach((button) => {
 });
 
 // While an answer is on its way, lock the button so nobody asks twice.
+// After a while say it's still working. If the browser restores this page from
+// its back/forward cache, unlock the button again so it doesn't look stuck.
 document.querySelectorAll("form[data-busy-label]").forEach((form) => {
+  const button = form.querySelector("button[type=submit]");
+  if (!button) return;
+  const label = button.innerHTML;
+  let slow;
+  const reset = () => {
+    clearTimeout(slow);
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.innerHTML = label;
+  };
   form.addEventListener("submit", () => {
-    const button = form.querySelector("button[type=submit]");
-    if (!button) return;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     button.textContent = form.dataset.busyLabel;
+    slow = setTimeout(() => (button.textContent = "Still working…"), 8000);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) reset();
   });
 });
 

@@ -39,7 +39,7 @@ def _call_groq(body: str, key: str) -> str:
         ],
     }
     headers = {"Authorization": f"Bearer {key}"}
-    with httpx.Client(timeout=30) as client:
+    with httpx.Client(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
         response = client.post(GROQ_URL, json=request, headers=headers)
         if response.status_code == 400:  # a model without JSON mode: ask plainly
             request.pop("response_format", None)

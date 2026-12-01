@@ -392,3 +392,25 @@ def test_memory_page_edits_people(client):
     client.post("/memory", data={"action": "remove", "name": "Rosa", "csrf_token": token})
     assert "Rosa" not in client.get("/memory").text
     assert "/memory" in client.get("/dashboard").text
+
+
+def test_a_slow_or_empty_model_never_hangs_the_answer(tmp_path, monkeypatch):
+    """A stuck model call gives up at the deadline; an empty one says so."""
+    import time  # pylint: disable=import-outside-toplevel
+
+    hits = _hits(tmp_path)
+    monkeypatch.setattr(answering, "ANSWER_DEADLINE", 0.2)
+
+    def stuck(question, passages):
+        time.sleep(1)
+        return "too late [S03-C001]"
+
+    late = answering.answer("Is the client a good person?", hits, generate=stuck)
+    assert late.text == answering.NO_RESPONSE and late.hits == hits
+    empty = answering.answer("Is she ok?", hits, generate=lambda q, h: "")
+    assert empty.text == answering.EMPTY_RESPONSE and not empty.generated
+
+    def broken(question, passages):
+        raise TypeError("content was None")
+
+    assert answering.answer("x?", hits, generate=broken).text == answering.NO_RESPONSE

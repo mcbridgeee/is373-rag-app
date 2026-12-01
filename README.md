@@ -73,7 +73,7 @@ The droplet already runs Traefik from the class hosting stack, so this app joins
 
 ## Evaluation
 
-`scripts/evaluate.py` runs the six planned questions (Q1 to Q6) through the keyword baseline, vector search with exchange chunks, and vector search with fixed chunks, then records which sessions each one retrieved against the sessions I planted the answers in. Run it in the container so it uses the real embedding model:
+`scripts/evaluate.py` runs the six planned questions (Q1 to Q6) through the keyword baseline, vector search with exchange chunks, vector search with fixed chunks, and the blended search the app uses, then records which sessions each one retrieved against the sessions I planted the answers in. Run it in the container so it uses the real embedding model:
 
 ```sh
 docker compose exec app python scripts/evaluate.py --answers

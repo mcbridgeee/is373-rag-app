@@ -34,6 +34,11 @@ You get numbered transcript passages. Answer ONLY from those passages.
 Rules:
 - Put the passage ID in square brackets after every claim, like [S02-C004].
 - Use only IDs that appear in the passages. Never invent an ID.
+- Each sentence may only state what the passages it cites say. Never move a
+  detail (a time, number, person or event) from one session to another. If a
+  detail comes from a different passage, cite that passage for it or write a
+  separate sentence. Name a session only if a cited passage is from it.
+- Prefer the passage's own words over medical or technical terms it doesn't use.
 - Do not add any detail that is not in a passage: no diagnoses, no conditions,
   no medications, doses, dates or people that the passages do not state.
 - If the passages do not answer the question, reply exactly: {NOT_MENTIONED}
@@ -113,6 +118,68 @@ def check_citations(text: str, hits: list[Hit]) -> tuple[list[str], list[str]]:
     return [chunk_id for chunk_id in cited if chunk_id in retrieved], warnings
 
 
+TIMESTAMP = re.compile(r"\[\d{2}:\d{2}:\d{2}\]")
+NUMBER = re.compile(r"\b\d+\b")
+SESSION = re.compile(r"\bsession\s+(\d+)\b", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z(*-])|\n+")
+NUMBER_WORDS = {
+    word: str(value)
+    for value, word in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve".split()
+    )
+}
+
+
+def _numbers(chunk) -> set[str]:
+    """Numbers a passage states, in digits or words, plus its session and date."""
+    text = TIMESTAMP.sub(" ", chunk.text).lower()
+    found = {n.lstrip("0") or "0" for n in NUMBER.findall(text)}
+    found |= {digit for word, digit in NUMBER_WORDS.items() if re.search(rf"\b{word}\b", text)}
+    found |= {str(chunk.session_number)}
+    found |= {part.lstrip("0") for part in str(chunk.session_date).split("-")}
+    return found
+
+
+def check_support(text: str, hits: list[Hit]) -> list[str]:
+    """Warn when a sentence names a session or number its own citations don't contain.
+
+    A citation can be a real retrieved passage and still not support the
+    sentence it is attached to (issues #13 and #21). This catches the cheap,
+    checkable part of that: session numbers and figures like "3 a.m." or "25 mg".
+    """
+    chunks = {hit.chunk.id: hit.chunk for hit in hits}
+    warnings = []
+    sentences, pending = [], ""
+    # "3 a.m. and" or "Dr. Patel" can look like a sentence end, so a piece
+    # without a citation joins the next one instead of being skipped.
+    for piece in SENTENCE_END.split(text):
+        pending = f"{pending} {piece}".strip()
+        if CITATION.search(pending):
+            sentences.append(pending)
+            pending = ""
+    for sentence in sentences:
+        cited = [chunks[c] for c in CITATION.findall(sentence) if c in chunks]
+        if not cited:
+            continue
+        plain = CITATION.sub(" ", sentence)
+        sessions = {str(c.session_number) for c in cited}
+        wrong_session = [n for n in SESSION.findall(plain) if n not in sessions]
+        plain = SESSION.sub(" ", plain)
+        allowed = set().union(*(_numbers(c) for c in cited))
+        missing = [n for n in NUMBER.findall(plain) if (n.lstrip("0") or "0") not in allowed]
+        if not wrong_session and not missing:
+            continue
+        ids = ", ".join(c.id for c in cited)
+        problems = [f"session {n}" for n in wrong_session] + [f'"{n}"' for n in missing]
+        short = plain.strip()
+        short = short if len(short) <= 90 else short[:87].rstrip() + "..."
+        warnings.append(
+            f"Check this sentence against {ids}: it mentions {', '.join(problems)}, "
+            f"which the cited passage doesn't. ({short})"
+        )
+    return warnings
+
+
 def answer(question: str, hits: list[Hit], generate=None) -> Answer:
     """Generate from retrieved passages only; with no key, show the passages alone."""
     if not hits:
@@ -134,6 +201,7 @@ def answer(question: str, hits: list[Hit], generate=None) -> Answer:
     if not text:
         return Answer(text=EMPTY_RESPONSE, hits=hits)
     cited, warnings = check_citations(text, hits)
+    warnings += check_support(text, hits)
     return Answer(
         text=text,
         hits=hits,

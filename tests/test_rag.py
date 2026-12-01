@@ -414,3 +414,46 @@ def test_a_slow_or_empty_model_never_hangs_the_answer(tmp_path, monkeypatch):
         raise TypeError("content was None")
 
     assert answering.answer("x?", hits, generate=broken).text == answering.NO_RESPONSE
+
+
+def _real_hits(ids):
+    """Real corpus passages, exactly as the app chunks them."""
+    from app.rag.store import Hit  # pylint: disable=import-outside-toplevel
+
+    chunks = {
+        chunk.id: chunk
+        for transcript in load_directory(ROOT / "corpus")
+        for chunk in exchange_chunks(transcript)
+    }
+    return [Hit(chunk=chunks[i], score=1.0, method="vector") for i in ids]
+
+
+def test_a_detail_cited_to_the_wrong_session_is_flagged():
+    """Ann's sleep answer (#21): "3 a.m." is in S02-C005, not the S01-C022 it cites."""
+    hits = _real_hits(["S01-C022", "S02-C005", "S05-C002"])
+    ann = (
+        "In session 1 she described staying awake until 3 a.m. and feeling restless "
+        "before bed [S01-C022]. In session 2 her alarm went off at six-thirty [S02-C005]. "
+        "By session 5 she fell asleep before midnight [S05-C002]."
+    )
+    result = answering.answer("How has her sleep changed?", hits, generate=lambda q, h: ann)
+    assert len(result.warnings) == 1
+    assert "S01-C022" in result.warnings[0] and '"3"' in result.warnings[0]
+
+
+def test_supported_sentences_and_number_words_pass():
+    hits = _real_hits(["S02-C005", "S05-C002"])
+    good = (
+        "In session 2 she said she was up until 3 a.m. [S02-C005]. "
+        "In session 5 she no longer stayed up until 3 [S05-C002]."
+    )
+    result = answering.answer("sleep?", hits, generate=lambda q, h: good)
+    assert result.warnings == []
+
+
+def test_naming_the_wrong_session_is_flagged():
+    hits = _real_hits(["S02-C005"])
+    result = answering.answer(
+        "sleep?", hits, generate=lambda q, h: "In session 4 she was up late [S02-C005]."
+    )
+    assert any("session 4" in w for w in result.warnings)

@@ -74,6 +74,16 @@ class Index:
                     speakers TEXT NOT NULL,
                     text TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS people_runs (
+                    session_id TEXT PRIMARY KEY,
+                    content_hash TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS people (
+                    session_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    PRIMARY KEY (session_id, name)
+                );
                 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
                     text, chunk_id UNINDEXED, strategy UNINDEXED,
                     tokenize = 'porter unicode61'
@@ -246,6 +256,49 @@ class Index:
                 r["id"]: r["body"] for r in db.execute("SELECT id, body FROM documents")
             }
 
+    # ---- people the client mentions (see app/rag/people.py) ---------------
+
+    def sessions_without_people(self) -> list[tuple[str, str, str]]:
+        """Sessions whose current text has no people list yet: (id, hash, body)."""
+        with self._connect() as db:
+            return [
+                (r["id"], r["content_hash"], r["body"])
+                for r in db.execute(
+                    """SELECT documents.id, documents.content_hash, documents.body
+                       FROM documents LEFT JOIN people_runs
+                         ON people_runs.session_id = documents.id
+                        AND people_runs.content_hash = documents.content_hash
+                       WHERE people_runs.session_id IS NULL ORDER BY documents.id"""
+                )
+            ]
+
+    def save_people(self, session_id: str, content_hash: str, people: list[dict]) -> None:
+        with self._connect() as db:
+            db.execute("DELETE FROM people WHERE session_id = ?", (session_id,))
+            db.executemany(
+                "INSERT OR REPLACE INTO people VALUES (?, ?, ?)",
+                [(session_id, p["name"], p["role"]) for p in people],
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO people_runs VALUES (?, ?)",
+                (session_id, content_hash),
+            )
+
+    def people(self) -> list[dict]:
+        """Everyone mentioned across sessions, with their most common role."""
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT name, role, COUNT(*) AS n, GROUP_CONCAT(session_id) AS sessions
+                   FROM people GROUP BY name, role ORDER BY name, n DESC"""
+            ).fetchall()
+        best = {}
+        for r in rows:
+            best.setdefault(
+                r["name"],
+                {"name": r["name"], "role": r["role"], "sessions": sorted(r["sessions"].split(","))},
+            )
+        return sorted(best.values(), key=lambda p: (-len(p["sessions"]), p["name"]))
+
     # ---- retrieval ---------------------------------------------------------
 
     def keyword(
@@ -302,11 +355,34 @@ class Index:
             hits.append(Hit(chunk, 1.0 - float(distance), "vector"))
         return hits
 
+    def hybrid(
+        self, question: str, k: int = 8, strategy: str = "exchange", pool: int = 12
+    ) -> list[Hit]:
+        """Meaning and exact words together, merged by reciprocal rank fusion.
+
+        Each list votes 1 / (60 + rank) for its passages, so a passage both
+        searches agree on rises, and one that only one search finds still counts.
+        """
+        lists = [
+            self.vector(question, k=pool, strategy=strategy),
+            self.keyword(question, k=pool, strategy=strategy),
+        ]
+        votes: dict[str, float] = {}
+        chunks: dict[str, Chunk] = {}
+        for hits in lists:
+            for rank, hit in enumerate(hits):
+                votes[hit.chunk.id] = votes.get(hit.chunk.id, 0.0) + 1.0 / (60 + rank)
+                chunks.setdefault(hit.chunk.id, hit.chunk)
+        best = sorted(votes, key=votes.get, reverse=True)[:k]
+        return [Hit(chunks[chunk_id], votes[chunk_id], "hybrid") for chunk_id in best]
+
     def retrieve(self, question: str, method: str = "vector", k: int = 5, **options):
+        if method == "hybrid":
+            return self.hybrid(question, k=k, strategy=options.get("strategy", "exchange"))
         if method == "keyword":
             return self.keyword(
                 question, k=k, strategy=options.get("strategy", "exchange")
             )
         if method == "vector":
             return self.vector(question, k=k, **options)
-        raise ValueError("method must be keyword or vector")
+        raise ValueError("method must be hybrid, keyword or vector")

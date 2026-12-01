@@ -15,7 +15,7 @@
 </section>
 {% if result.hits %}
 <h2 class="eyebrow">Evidence</h2>
-<p class="evidence-help muted">The {{ result.hits | length }} passages closest to your question{{ "" if method == "vector" else " by exact words" }}, best match first. The ones marked "Cited in answer" back up a sentence above. Click a passage to read it in the transcript.</p>
+<p class="evidence-help muted">The {{ result.hits | length }} passages closest to your question{{ {"vector": " by meaning", "keyword": " by exact words"}.get(method, ", by meaning and exact words together") }}, best match first. The ones marked "Cited in answer" back up a sentence above. Click a passage to read it in the transcript.</p>
 <ol class="passages">
   {% for hit in result.hits %}
   {% set t = hit.chunk.start[3:] if hit.chunk.start.startswith("00:") else hit.chunk.start %}

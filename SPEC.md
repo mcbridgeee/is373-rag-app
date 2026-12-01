@@ -85,6 +85,12 @@ The agreed decisions and actual evidence for this app, one section per feature. 
 
 **Scope:** from Ann's peer review. Partial recall per question; a session ranked 6th to 10th is a limit miss, one outside the top 10 a retrieval miss. Issue [#11](https://github.com/mcbridgeee/is373-rag-app/issues/11).
 
+## RAG-010 · Blended search and learned people
+
+**Why:** broad questions missed passages. "What medication is she on?" didn't retrieve S03-C006, where she starts sertraline, and "her sister" questions missed most Ashley passages because the transcripts say "Ashley", not "sister".
+
+**Scope:** the Ask page now merges vector and keyword results (reciprocal rank fusion) and keeps the top 8. When a transcript is added, the model lists the people it mentions with a one-word role; a question that uses a role gets the name added before searching. The evaluation script reports this as a fourth retriever, "hybrid". Still missed: the coping question doesn't reach the S02 breathing exercise.
+
 ## RAG-009 · Restart check and versions (pending)
 
 **Scope:** restart the app and confirm stored sessions remain, including an uploaded one; record model and library versions. Issue [#12](https://github.com/mcbridgeee/is373-rag-app/issues/12).

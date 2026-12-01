@@ -32,6 +32,7 @@ import tarfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.rag import answer as answering  # pylint: disable=wrong-import-position
+from app.rag import people  # pylint: disable=wrong-import-position
 from app.rag.store import Index  # pylint: disable=wrong-import-position
 from app.settings import Settings  # pylint: disable=wrong-import-position
 
@@ -95,6 +96,8 @@ def run_retrievers(index: Index, question: str, k: int) -> dict:
         "keyword": index.keyword(question, k=k),
         "vector": index.vector(question, k=k),
         "vector_fixed": index.vector(question, k=k, strategy="fixed"),
+        # What the app uses: both searches merged, with role words expanded to names.
+        "hybrid": index.hybrid(people.expand(question, index.people()), k=k),
     }
     return {
         name: [
@@ -106,7 +109,7 @@ def run_retrievers(index: Index, question: str, k: int) -> dict:
             for h in hits
         ]
         for name, hits in runs.items()
-    }, runs["vector"]
+    }, runs["hybrid"]
 
 
 def claims(text: str, hits) -> list[dict]:
@@ -139,12 +142,12 @@ def report(meta: dict, rows: list) -> str:
         "",
         "## Partial recall (expected sessions found / expected)",
         "",
-        "| # | Keyword | Vector, exchange chunks | Vector, fixed chunks |",
-        "| --- | --- | --- | --- |",
+        "| # | Keyword | Vector, exchange chunks | Vector, fixed chunks | Hybrid (app) |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         cells = []
-        for name in ("keyword", "vector", "vector_fixed"):
+        for name in ("keyword", "vector", "vector_fixed", "hybrid"):
             r = row["recall"][name]
             if r["score"] is None:
                 cells.append(
@@ -201,7 +204,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--answers", action="store_true", help="also generate answers")
     parser.add_argument(
-        "--k", type=int, default=5, help="passages retrieved per question"
+        "--k", type=int, default=8, help="passages retrieved per question"
     )
     parser.add_argument(
         "--export", action="store_true", help="print the run as base64 tar.gz"
@@ -220,7 +223,7 @@ def main() -> int:
     }
     rows = []
     for qid, kind, question, expected, also_ok in QUESTIONS:
-        retrieved, vector_hits = run_retrievers(index, question, args.k)
+        retrieved, answer_hits = run_retrievers(index, question, args.k)
         row = {
             "id": qid,
             "type": kind,
@@ -234,7 +237,7 @@ def main() -> int:
             },
         }
         if args.answers:
-            result = answering.answer(question, vector_hits)
+            result = answering.answer(question, answer_hits)
             row.update(
                 {
                     "answer": result.text,
@@ -242,7 +245,7 @@ def main() -> int:
                     "warnings": result.warnings,
                     "cited": result.cited,
                     "context": result.context,
-                    "claims": claims(result.text, vector_hits),
+                    "claims": claims(result.text, answer_hits),
                 }
             )
         rows.append(row)

@@ -21,14 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import care, history, security
 from app.features.accounts import _page
 from app.private_files import private_directory, private_file
-from app.rag import answer as answering
+from app.rag import answer as answering, people
 from app.rag.corpus import parse
 
 router = APIRouter()
 FormText = Annotated[str, Form()]
 MAX_QUESTION = 300
 MAX_UPLOAD_BYTES = 200_000
-TOP_K = 5
+TOP_K = 8
 EXAMPLES = (
     "Has the client talked about trouble sleeping?",
     "What coping strategies have we tried?",
@@ -42,7 +42,7 @@ class AskInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=3, max_length=MAX_QUESTION)
-    method: Literal["vector", "keyword"] = "vector"
+    method: Literal["hybrid", "vector", "keyword"] = "hybrid"
 
 
 def _refusal(request):
@@ -56,7 +56,8 @@ def _refusal(request):
 
 def _run(request: Request, question: str, method: str) -> answering.Answer:
     index = request.app.state.rag
-    hits = index.retrieve(question.strip(), method=method, k=TOP_K)
+    query = people.expand(question.strip(), index.people())
+    hits = index.retrieve(query, method=method, k=TOP_K)
     return answering.answer(question.strip(), hits)
 
 
@@ -136,7 +137,7 @@ def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
     context = {
         "user": user,
         "client": care.CLIENT,
-        "method": "vector",
+        "method": "hybrid",
         "history": history.recent(settings, user["username"], care.CLIENT["id"]),
         "sessions": request.app.state.rag.sessions(),
         "examples": EXAMPLES,
@@ -263,7 +264,7 @@ def ask_flag(
 def ask_submit(
     request: Request,
     question: FormText = "",
-    method: FormText = "vector",
+    method: FormText = "hybrid",
     csrf_token: FormText = "",
 ):
     user, refused = care.page_access(request, _refusal(request))
@@ -379,6 +380,7 @@ async def upload_submit(
         )
     settings = request.app.state.settings
     status = request.app.state.rag.import_transcript(session)
+    people.fill(request.app.state.rag)  # learn who this session mentions
     # Keep the file so a restart re-imports the same version (see main.py).
     saved = uploads_dir(settings) / f"{session.id}.md"
     saved.write_text(text, encoding="utf-8")

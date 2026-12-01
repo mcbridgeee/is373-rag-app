@@ -6,6 +6,7 @@ Q1-Q6 quality is measured with the real model by scripts/evaluate.py.
 """
 
 from dataclasses import replace
+import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -139,6 +140,52 @@ def test_vector_search_filters_by_session_range(tmp_path):
     index.import_directory(ROOT / "corpus")
     hits = index.vector("sister Ashley", k=5, sessions=(4, 6))
     assert hits and all(4 <= h.chunk.session_number <= 6 for h in hits)
+
+
+def test_hybrid_merges_both_searches_without_duplicates(tmp_path):
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    hits = index.hybrid("Has the client mentioned sertraline?", k=8)
+    ids = [h.chunk.id for h in hits]
+    assert len(ids) == len(set(ids)) <= 8
+    # A passage the exact-word search ranks first is never dropped from the merge.
+    assert index.keyword("Has the client mentioned sertraline?", k=1)[0].chunk.id in ids
+    assert all(h.method == "hybrid" for h in hits)
+
+
+def test_people_are_learned_once_per_session_and_used_for_search(tmp_path):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    calls = []
+
+    def fake_model(body):
+        calls.append(body)
+        found = [{"name": "Ashley", "role": "sister"}] if "Ashley" in body else []
+        # Names that are not in the transcript, and roles that are not one word, are dropped.
+        found += [{"name": "Zed", "role": "boss"}, {"name": "Dr. Patel", "role": "primary care"}]
+        return json.dumps({"people": found})
+
+    assert people.fill(index, extract=fake_model) == 6
+    assert people.fill(index, extract=fake_model) == 0  # nothing new to learn
+    assert len(calls) == 6
+    learned = index.people()
+    assert [p["name"] for p in learned] == ["Ashley"] and learned[0]["role"] == "sister"
+    assert people.expand("How is her sister?", learned) == "How is her sister? Ashley"
+    assert people.expand("How are her sisters?", learned) == "How are her sisters? Ashley"
+    assert people.expand("Did Ashley, her sister, call?", learned) == "Did Ashley, her sister, call?"
+    assert people.expand("What about work?", learned) == "What about work?"
+
+
+def test_people_need_a_key_or_an_extractor(tmp_path, monkeypatch):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    assert people.fill(index) == 0 and index.people() == []
+    assert people.clean("not json", "Ashley") == []
 
 
 # ---- answers -------------------------------------------------------------

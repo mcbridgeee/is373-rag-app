@@ -1,5 +1,6 @@
 """Throughline: the App Studio account base plus transcript retrieval for therapists."""
 
+from datetime import date
 import hashlib
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -16,6 +17,27 @@ from app import care
 from app.features import accounts, ask, demo, roles
 from app.rag.store import Index
 from app.settings import Settings
+
+
+def readable_date(iso: str) -> str:
+    """2026-09-14 -> Sep 14, 2026; anything else is shown as given."""
+    try:
+        day = date.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return iso
+    return f"{day:%b} {day.day}, {day.year}"
+
+
+def readable_time(stamp: str) -> str:
+    """A transcript timestamp, 00:01:03 -> 1:03 (01:02:03 stays 1:02:03)."""
+    parts = str(stamp).split(":")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return stamp
+    hours, minutes, seconds = (int(part) for part in parts)
+    if hours:
+        return f"{hours}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes}:{seconds:02d}"
+
 
 APP_ROOT = Path(__file__).resolve().parent
 
@@ -44,6 +66,8 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     application.state.current_user = security.authenticate
     application.state.brand = branding.load_brand
     application.state.templates = Jinja2Templates(directory=APP_ROOT / "templates")
+    application.state.templates.env.filters["day"] = readable_date
+    application.state.templates.env.filters["clock"] = readable_time
     # A short fingerprint of the static files, added to their URLs so browsers
     # that cached an older copy fetch the new one after a deploy.
     fingerprint = hashlib.sha256()

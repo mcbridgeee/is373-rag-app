@@ -3,6 +3,7 @@
 Run inside the container so it uses the real embedding model and the real key:
 
     docker compose exec app python scripts/evaluate.py --answers
+    docker compose exec app python scripts/evaluate.py --answers --k 5
     docker compose exec app python scripts/evaluate.py --answers --k 10
     docker compose exec app python scripts/evaluate.py --answers --export   # print a copyable archive
 
@@ -92,6 +93,7 @@ def recall(found: set, expected: list) -> dict:
 
 def run_retrievers(index: Index, question: str, k: int) -> dict:
     runs = {
+        "hybrid": index.hybrid(question, k=k),
         "keyword": index.keyword(question, k=k),
         "vector": index.vector(question, k=k),
         "vector_fixed": index.vector(question, k=k, strategy="fixed"),
@@ -106,7 +108,7 @@ def run_retrievers(index: Index, question: str, k: int) -> dict:
             for h in hits
         ]
         for name, hits in runs.items()
-    }, runs["vector"]
+    }, runs["hybrid"]
 
 
 def claims(text: str, hits) -> list[dict]:
@@ -134,17 +136,18 @@ def report(meta: dict, rows: list) -> str:
         f"- Retrieved passages per question (k): {meta['k']}",
         f"- Embedding model: {meta['embedding']}",
         f"- Answer model: {meta['model'] or 'not run (retrieval only)'}",
+        "- Answers are written from the hybrid passages, as in the app.",
         f"- Sessions indexed: {meta['sessions']}",
         "- Context: the passages below are exactly what was sent to the model. The transcripts are fictional, so nothing was redacted.",
         "",
         "## Partial recall (expected sessions found / expected)",
         "",
-        "| # | Keyword | Vector, exchange chunks | Vector, fixed chunks |",
-        "| --- | --- | --- | --- |",
+        "| # | Hybrid (the app's default) | Keyword | Vector, exchange chunks | Vector, fixed chunks |",
+        "| --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         cells = []
-        for name in ("keyword", "vector", "vector_fixed"):
+        for name in ("hybrid", "keyword", "vector", "vector_fixed"):
             r = row["recall"][name]
             if r["score"] is None:
                 cells.append(
@@ -201,7 +204,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--answers", action="store_true", help="also generate answers")
     parser.add_argument(
-        "--k", type=int, default=5, help="passages retrieved per question"
+        "--k", type=int, default=8, help="passages retrieved per question"
     )
     parser.add_argument(
         "--export", action="store_true", help="print the run as base64 tar.gz"

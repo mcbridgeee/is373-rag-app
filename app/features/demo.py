@@ -14,7 +14,7 @@ from app.rag import answer as answering
 
 router = APIRouter()
 SAMPLE_QUESTION = "Has the client talked about trouble sleeping?"
-SAMPLE_METHOD = "vector"
+SAMPLE_METHOD = "hybrid"
 _lock = threading.Lock()
 
 
@@ -22,7 +22,7 @@ def sample_hits(app):
     """The passages retrieval finds for the sample question (no model call)."""
     if getattr(app.state, "sample_hits", None) is None:
         app.state.sample_hits = app.state.rag.retrieve(
-            SAMPLE_QUESTION, method=SAMPLE_METHOD, k=5
+            SAMPLE_QUESTION, method=SAMPLE_METHOD, k=8
         )
     return app.state.sample_hits
 

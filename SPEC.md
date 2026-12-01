@@ -31,14 +31,23 @@ The agreed decisions and actual evidence for this app, one section per feature. 
 
 ## RAG-002 · Keyword baseline and vector retrieval
 
-**Scope:** SQLite FTS5 keyword baseline and Chroma vector search with all-MiniLM-L6-v2 embeddings, returning chunk IDs, session, date and timestamp. Top 5 passages for now.
+**Scope:** SQLite FTS5 keyword baseline and Chroma vector search with all-MiniLM-L6-v2 embeddings, returning chunk IDs, session, date and timestamp. Since Dec 1 the Ask page defaults to hybrid retrieval (both lists merged by reciprocal rank fusion), top 8; vector and keyword alone stay selectable as the comparison.
 
 | Decision | Agreement |
 | --- | --- |
 | Vector, graph or both | Vector, with a keyword baseline; graph researched and compared but not built (see planning record) |
+| Default retriever (Dec 1) | Hybrid, top 8. Vector alone at top 5 missed passages on broad questions (the sertraline start, the Ashley argument, the breathing exercise) |
 | Issue | [#3](https://github.com/mcbridgeee/is373-rag-app/issues/3) |
 
 **Evidence:** hosted retrieval run, Nov 16 (planning record). Vector search found S02 for the paraphrase question; the keyword baseline missed it.
+
+Local run, Dec 1, real all-MiniLM-L6-v2 embeddings, retrieval only: expected sessions found across Q1 to Q4 and Q6 (18 in all). Hosted confirmation with `scripts/evaluate.py` is still to do under RAG-007.
+
+| Retriever | Top 5 | Top 8 | Top 10 |
+| --- | --- | --- | --- |
+| Keyword | 12/18 | 14/18 | 15/18 |
+| Vector | 13/18 | 14/18 | 15/18 |
+| Hybrid | 14/18 | 17/18 | 17/18 |
 
 ## RAG-003 · Grounded answers with openable citations
 

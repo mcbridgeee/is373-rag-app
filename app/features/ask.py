@@ -28,7 +28,7 @@ router = APIRouter()
 FormText = Annotated[str, Form()]
 MAX_QUESTION = 300
 MAX_UPLOAD_BYTES = 200_000
-TOP_K = 5
+TOP_K = 8  # with hybrid retrieval; see Index.hybrid for the recall numbers
 EXAMPLES = (
     "Has the client talked about trouble sleeping?",
     "What coping strategies have we tried?",
@@ -42,7 +42,7 @@ class AskInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=3, max_length=MAX_QUESTION)
-    method: Literal["vector", "keyword"] = "vector"
+    method: Literal["hybrid", "vector", "keyword"] = "hybrid"
 
 
 def _refusal(request):
@@ -136,7 +136,7 @@ def _ask_page(request, user, status=200, saved=None, passage=None, **extra):
     context = {
         "user": user,
         "client": care.CLIENT,
-        "method": "vector",
+        "method": "hybrid",
         "history": history.recent(settings, user["username"], care.CLIENT["id"]),
         "sessions": request.app.state.rag.sessions(),
         "examples": EXAMPLES,
@@ -167,9 +167,7 @@ def ask_page(request: Request):
 
 
 @router.get("/ask/{ask_id}", include_in_schema=False)
-def ask_saved(
-    request: Request, ask_id: int, p: str | None = None, flagged: int = 0
-):
+def ask_saved(request: Request, ask_id: int, p: str | None = None, flagged: int = 0):
     """Reopen one of your own past answers; p picks the passage shown in context."""
     user, refused = care.page_access(request, _refusal(request))
     if refused:
@@ -263,7 +261,7 @@ def ask_flag(
 def ask_submit(
     request: Request,
     question: FormText = "",
-    method: FormText = "vector",
+    method: FormText = "hybrid",
     csrf_token: FormText = "",
 ):
     user, refused = care.page_access(request, _refusal(request))

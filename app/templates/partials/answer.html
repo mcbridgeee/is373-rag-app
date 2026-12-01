@@ -1,0 +1,30 @@
+{# The answer, its warnings and the evidence cards. Needs result, segments, cited,
+   method, and cite_link(ref): where a citation or passage ID points. #}
+<section class="answer" aria-labelledby="answer-title">
+  <div class="answer-head">
+    <h2 id="answer-title" class="eyebrow">Answer</h2>
+    {% if copy_text is defined %}
+    <button class="button button-secondary button-small" type="button" data-copy="copy-source" hidden>Copy with citations</button>
+    <textarea id="copy-source" hidden>{{ copy_text }}</textarea>
+    <span class="copy-status muted" role="status" aria-live="polite"></span>
+    {% endif %}
+  </div>
+  <p>{% for piece, ref in segments %}{% if ref %}<a class="cite" href="{{ cite_link(ref) }}">[{{ ref }}]</a>{% else %}{{ piece }}{% endif %}{% endfor %}</p>
+  {% for warning in result.warnings %}<p class="warning" role="alert">{{ warning }}</p>{% endfor %}
+  {% if generated_note is defined and generated_note %}<p class="answer-note muted">{{ generated_note }}</p>{% endif %}
+</section>
+{% if result.hits %}
+<h2 class="eyebrow">Evidence: passages retrieved ({{ "meaning" if method == "vector" else "exact words" }})</h2>
+<ol class="passages">
+  {% for hit in result.hits %}
+  <li id="p-{{ hit.chunk.id }}" class="passage card{% if hit.chunk.id in cited %} is-cited{% endif %}{% if context and hit.chunk.id == context.id %} is-open{% endif %}">
+    <header>
+      <a class="passage-id" href="{{ cite_link(hit.chunk.id) }}">p{{ loop.index }} · {{ hit.chunk.id }}</a>
+      <span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }} · starts {{ hit.chunk.start }}</span>
+      {% if hit.chunk.id in cited %}<span class="badge badge-cited">cited</span>{% endif %}
+    </header>
+    <pre>{{ hit.chunk.text }}</pre>
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}

@@ -11,9 +11,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import branding, database, security
+from app import branding, database, security, history
 from app import care
-from app.features import accounts, ask, roles
+from app.features import accounts, ask, demo, roles
 from app.rag.store import Index
 from app.settings import Settings
 
@@ -26,6 +26,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     database.initialize(settings)
     with database.connect(settings) as connection:
         connection.executescript(care.SCHEMA)
+        connection.executescript(history.SCHEMA)
     rag = Index(settings.rag_dir, embedder=embedder)
     rag.import_directory(settings.corpus, vectors=import_vectors)
     # Uploaded versions win over the bundled ones, so a restart keeps them.
@@ -54,6 +55,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     application.include_router(accounts.router)
     application.include_router(roles.router)
     application.include_router(ask.router)
+    application.include_router(demo.router)
     application.state.feature_flags = lambda: {
         "accounts": any(route.path == "/api/me" for route in accounts.router.routes),
         "roles": any(route.path == "/api/admin" for route in roles.router.routes),
@@ -95,7 +97,9 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     @application.get("/", include_in_schema=False)
     def home(request: Request):
         return application.state.templates.TemplateResponse(
-            request=request, name="home.html", context={}
+            request=request,
+            name="home.html",
+            context=demo.landing_context(application),
         )
 
     @application.get("/docs", include_in_schema=False)

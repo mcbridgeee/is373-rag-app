@@ -19,7 +19,23 @@ from fastapi.responses import RedirectResponse
 from app import security
 from app.database import connect
 
-CLIENT = {"id": "C01", "name": "Jenny Alvarez", "label": "Jenny Alvarez (fictional)"}
+CLIENT = {
+    "id": "C01",
+    "name": "Jenny Alvarez",
+    "label": "Jenny Alvarez (fictional)",
+    # Invented for the demo header, like everything else about this client.
+    "dob": "1997-04-18",
+    "mrn": "DEMO-0001",
+}
+# One-line notes for the home page, written by hand from each fictional session.
+SESSION_NOTES = {
+    "S01": "Intake: work stress, first panic attack at work, sister Ashley",
+    "S02": "Up until 3 a.m. most nights; breathing exercise introduced",
+    "S03": "Started sertraline with Dr. Patel; second panic attack",
+    "S04": "Argument with Ashley; breathing didn't help this time",
+    "S05": "Sleep improving, tried journaling; third panic attack",
+    "S06": "Made up with Ashley; her own summary of what has helped",
+}
 ADMIN_NO_READ = "Admins manage access but can't read transcripts."
 NO_ACCESS = "You don't have access to this client yet. Ask an admin to add you."
 

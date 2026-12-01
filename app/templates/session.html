@@ -1,10 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ document.id }} · {{ brand.name }}{% endblock %}
 {% block content %}
-<section class="form-stack wide" aria-labelledby="session-title">
+<section class="form-stack wide session-page" aria-labelledby="session-title">
   <p class="eyebrow">{{ document.id }} · {{ document.session_date }} · fictional</p>
   <h1 id="session-title">{{ document.title }}</h1>
-  <p><a class="text-link" href="/sessions">All sessions</a> · <a class="text-link" href="/ask">Ask a question</a></p>
+  <p class="session-links"><a class="text-link" href="/sessions">All sessions</a> · <a class="text-link" href="/ask">Ask a question</a></p>
+  <div class="find" role="search">
+    <label for="find">Find in this transcript</label>
+    <input id="find" type="search" placeholder="Try: sister, sleep, work" autocomplete="off">
+    <p id="find-count" class="muted" role="status" aria-live="polite"></p>
+  </div>
   {% for chunk in chunks %}
   <article class="exchange" id="{{ chunk.id }}">
     <span class="id">{{ chunk.id }}</span>
@@ -12,4 +17,5 @@
   </article>
   {% endfor %}
 </section>
+<script src="/static/ask.js?v={{ asset_version }}" defer></script>
 {% endblock %}

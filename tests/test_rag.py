@@ -234,7 +234,7 @@ def test_ask_form_shows_answer_and_passages(client):
         data={"question": "sertraline", "method": "keyword", "csrf_token": token},
     )
     assert response.status_code == 200
-    assert "Passages retrieved" in response.text and "S03-C" in response.text
+    assert "Evidence" in response.text and "S03-C" in response.text
 
 
 def test_sessions_list_and_unknown_session(client):

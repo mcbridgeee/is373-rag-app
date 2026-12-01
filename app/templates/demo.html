@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Sample answer · {{ brand.name }}{% endblock %}
+{% block content %}
+<div class="demo-banner" role="note">
+  <span class="badge">Read-only sample</span>
+  <span>This is one saved question about a fictional client, so you can see how Throughline answers without an account.</span>
+  <a class="text-link" href="/login">Log in to ask your own</a>
+</div>
+<section class="demo-page" aria-labelledby="ask-title">
+  <p class="eyebrow">question asked</p>
+  <h1 id="ask-title" class="asked">{{ question }}</h1>
+  {% macro cite_link(ref) %}#p-{{ ref }}{% endmacro %}
+  {% include "partials/answer.html" %}
+  <section class="card demo-how" aria-labelledby="check-title">
+    <h2 id="check-title" class="card-title">How to check this answer</h2>
+    <ol class="steps">
+      <li>Each bracketed ID in the answer, like <code>[S02-C004]</code>, jumps to the passage it came from.</li>
+      <li>Read that passage and see whether it says what the answer claims.</li>
+      <li>Passages marked <span class="badge badge-cited">cited</span> were used. The others were retrieved but not needed.</li>
+    </ol>
+  </section>
+</section>
+{% endblock %}

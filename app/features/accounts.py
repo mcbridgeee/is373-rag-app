@@ -228,7 +228,6 @@ def _home(request, user):
         context["has_access"] = care.has_access(settings, user["username"])
         if context["has_access"]:
             context["sessions"] = request.app.state.rag.sessions()
-            context["people"] = request.app.state.rag.people()
             for session in context["sessions"]:
                 session["long_date"] = _long_date(session["session_date"])
             context["recent"] = history.recent(

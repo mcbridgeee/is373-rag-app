@@ -78,6 +78,13 @@ class Index:
                     session_id TEXT PRIMARY KEY,
                     content_hash TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS people_edits (
+                    name TEXT PRIMARY KEY,
+                    role TEXT,
+                    hidden INTEGER NOT NULL DEFAULT 0,
+                    edited_by TEXT NOT NULL,
+                    edited_at INTEGER NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS people (
                     session_id TEXT NOT NULL,
                     name TEXT NOT NULL,
@@ -286,8 +293,8 @@ class Index:
                 (session_id, content_hash),
             )
 
-    def people(self) -> list[dict]:
-        """Everyone mentioned across sessions, with their most common role."""
+    def _learned_people(self) -> dict[str, dict]:
+        """What the model found, with each name's most common role."""
         with self._connect() as db:
             rows = db.execute(
                 """SELECT name, role, COUNT(*) AS n, GROUP_CONCAT(session_id) AS sessions
@@ -297,9 +304,54 @@ class Index:
         for r in rows:
             best.setdefault(
                 r["name"],
-                {"name": r["name"], "role": r["role"], "sessions": sorted(r["sessions"].split(","))},
+                {
+                    "name": r["name"],
+                    "role": r["role"],
+                    "sessions": sorted(r["sessions"].split(",")),
+                    "source": "learned",
+                },
             )
-        return sorted(best.values(), key=lambda p: (-len(p["sessions"]), p["name"]))
+        return best
+
+    def people(self, hidden: bool = False) -> list[dict]:
+        """The people search uses: what the model learned, with therapists' edits on top.
+
+        hidden=True returns the ones a therapist removed instead.
+        """
+        merged = self._learned_people()
+        with self._connect() as db:
+            edits = db.execute("SELECT * FROM people_edits").fetchall()
+        for edit in edits:
+            person = merged.setdefault(
+                edit["name"],
+                {"name": edit["name"], "role": "", "sessions": [], "source": "added"},
+            )
+            if edit["role"]:
+                if person["source"] == "learned" and person["role"] != edit["role"]:
+                    person["source"] = "edited"
+                person["role"] = edit["role"]
+            person["hidden"] = bool(edit["hidden"])
+            person["edited_by"] = edit["edited_by"]
+        chosen = [p for p in merged.values() if p.get("hidden", False) == hidden and p["role"]]
+        return sorted(chosen, key=lambda p: (-len(p["sessions"]), p["name"]))
+
+    def edit_person(self, name: str, by: str, role: str | None = None, hidden: bool = False) -> None:
+        """Save a therapist's change. It outlives re-extraction of the transcripts."""
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO people_edits (name, role, hidden, edited_by, edited_at)
+                   VALUES (?, ?, ?, ?, strftime('%s','now'))
+                   ON CONFLICT(name) DO UPDATE SET
+                     role = COALESCE(excluded.role, people_edits.role),
+                     hidden = excluded.hidden, edited_by = excluded.edited_by,
+                     edited_at = excluded.edited_at""",
+                (name, role, int(hidden), by),
+            )
+
+    def forget_edit(self, name: str) -> bool:
+        """Undo a therapist's change: a learned person goes back to what the model found."""
+        with self._connect() as db:
+            return db.execute("DELETE FROM people_edits WHERE name = ?", (name,)).rowcount > 0
 
     def keyword(
         self, question: str, k: int = 5, strategy: str = "exchange"

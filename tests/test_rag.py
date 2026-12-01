@@ -356,10 +356,39 @@ def test_people_need_a_key_or_an_extractor(tmp_path, monkeypatch):
     assert people.clean("not json", "Ashley") == []
 
 
-# ---- answers -------------------------------------------------------------
 
+def test_therapist_edits_to_memory_win_and_survive_relearning(tmp_path):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
 
-def _hits(tmp_path):
     index = Index(tmp_path)
     index.import_directory(ROOT / "corpus")
-    return index.keyword("sertraline", k=3)
+    found = '{"people": [{"name": "Ashley", "role": "sister"}, {"name": "Dr. Patel", "role": "psychiatrist"}]}'
+    people.fill(index, extract=lambda body: found)
+    index.edit_person("Ashley", "therapist", role="sibling")
+    index.edit_person("Dr. Patel", "therapist", hidden=True)
+    index.edit_person("Rosa", "therapist", role="aunt")
+    by_name = {p["name"]: p for p in index.people()}
+    assert by_name["Ashley"]["role"] == "sibling" and by_name["Ashley"]["source"] == "edited"
+    assert by_name["Rosa"]["source"] == "added" and "Dr. Patel" not in by_name
+    assert [p["name"] for p in index.people(hidden=True)] == ["Dr. Patel"]
+    index.save_people("S01", "new-hash", [{"name": "Ashley", "role": "sister"}])
+    assert {p["name"]: p["role"] for p in index.people()}["Ashley"] == "sibling"
+    assert index.forget_edit("Ashley")
+    assert {p["name"]: p["role"] for p in index.people()}["Ashley"] == "sister"
+
+
+def test_memory_page_edits_people(client):
+    token = _login(client)
+    page = client.get("/memory")
+    assert page.status_code == 200 and "What Throughline remembers" in page.text
+    added = client.post(
+        "/memory", data={"action": "add", "name": "Rosa", "role": "aunt", "csrf_token": token}
+    )
+    assert added.status_code == 200 and "Rosa" in added.text  # followed the redirect
+    bad = client.post(
+        "/memory", data={"action": "add", "name": "Rosa", "role": "Aunt Rosa", "csrf_token": token}
+    )
+    assert bad.status_code == 422
+    client.post("/memory", data={"action": "remove", "name": "Rosa", "csrf_token": token})
+    assert "Rosa" not in client.get("/memory").text
+    assert "/memory" in client.get("/dashboard").text

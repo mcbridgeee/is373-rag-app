@@ -77,18 +77,9 @@
         <ol class="timeline home-timeline">
           {% for s in sessions | reverse %}<li><a href="/sessions/{{ s.id }}">Session {{ s.session_number }}</a><span class="muted">{{ s.session_date }}</span></li>{% endfor %}
         </ol>
-        <p class="home-upload muted">Have a new session? <a class="text-link" href="/upload">Upload a transcript</a></p>
+        <p class="home-upload muted">Have a new session? <a class="text-link" href="/upload">Upload a transcript</a> · <a class="text-link" href="/memory">Memory</a></p>
       </section>
 
-      {% if people %}
-      <section aria-labelledby="people-title">
-        <h2 id="people-title" class="home-label">People {{ client.name.split()[0] }} mentions</h2>
-        <ul class="home-list">
-          {% for p in people[:6] %}<li><span><strong>{{ p.name }}</strong> · {{ p.role }}</span><span class="muted">{{ p.sessions | length }} session{{ "s" if p.sessions | length != 1 }}</span></li>{% endfor %}
-        </ul>
-        <p class="home-upload muted">Found by the AI when each transcript was added. Search uses these, so "her sister" also finds Ashley.</p>
-      </section>
-      {% endif %}
 
       <section aria-labelledby="recent-q-title">
         <div class="card-head">

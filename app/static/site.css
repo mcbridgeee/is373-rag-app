@@ -507,3 +507,15 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .evidence-key{font-size:.88rem;margin:0 0 var(--space-2)}
 .passage-rank{font-weight:700}
 .passage header .passage-id{margin-left:auto;font-weight:400;font-size:.82rem}
+
+/* Memory: the people the app has learned, editable */
+.memory-list{list-style:none;margin:0 0 20px;padding:0;border-top:1px solid var(--line)}
+.memory-list li{border-bottom:1px solid var(--line)}
+.memory-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 0}
+.memory-name{min-width:8rem}
+.memory-row input[name=role],.memory-add input{width:auto;max-width:12rem;min-height:40px;padding:6px 10px}
+.memory-source{flex:1 1 12rem;font-size:.9rem}
+.memory-actions{display:flex;gap:14px;align-items:center;margin-left:auto}
+.memory-add{border:1px dashed var(--line);border-radius:10px;padding:12px 16px}
+.memory-hidden{margin-top:24px}
+.memory-hidden summary{cursor:pointer;opacity:.8}

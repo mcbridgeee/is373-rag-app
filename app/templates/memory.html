@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Memory · {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="form-stack wide" aria-labelledby="memory-title">
+  <p class="eyebrow">client: {{ client.label }}</p>
+  <h1 id="memory-title">What {{ brand.name }} remembers</h1>
+  <p class="muted">When a transcript is added, the AI notes the people {{ client.name.split()[0] }} talks about. Search uses this list, so a question about "her sister" also finds passages that only say the name. Fix anything it got wrong; your changes are kept when transcripts are re-read.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  <h2 class="home-label">People</h2>
+  {% if people %}
+  <ul class="memory-list">
+    {% for p in people %}
+    <li>
+      <form method="post" action="/memory" class="memory-row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="name" value="{{ p.name }}">
+        <strong class="memory-name">{{ p.name }}</strong>
+        <label class="visually-hidden" for="role-{{ loop.index }}">Role of {{ p.name }}</label>
+        <input id="role-{{ loop.index }}" name="role" value="{{ p.role }}" maxlength="20" pattern="[a-z]{2,20}" required>
+        <span class="memory-source muted">
+          {% if p.source == "added" %}Added by {{ p.edited_by }}
+          {% else %}{% if p.source == "edited" %}Role changed by {{ p.edited_by }} · {% endif %}In {% for s in p.sessions %}<a class="text-link" href="/sessions/{{ s }}">{{ s }}</a>{{ ", " if not loop.last }}{% endfor %}{% endif %}
+        </span>
+        <span class="memory-actions">
+          <button class="button button-secondary button-small" name="action" value="save">Save</button>
+          {% if p.source == "edited" %}<button class="text-button" name="action" value="reset" formnovalidate>Undo edit</button>{% endif %}
+          <button class="text-button" name="action" value="remove" formnovalidate>Remove</button>
+        </span>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">Nothing yet. The list fills in when transcripts are read with the answer service on.</p>
+  {% endif %}
+
+  <form method="post" action="/memory" class="memory-row memory-add">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="add">
+    <label class="visually-hidden" for="add-name">Name</label>
+    <input id="add-name" name="name" placeholder="Name, e.g. Marcus" maxlength="40" required>
+    <label class="visually-hidden" for="add-role">Role</label>
+    <input id="add-role" name="role" placeholder="Role, e.g. coworker" maxlength="20" pattern="[a-z]{2,20}" required>
+    <button class="button button-secondary button-small">Add person</button>
+  </form>
+
+  {% if hidden %}
+  <details class="memory-hidden">
+    <summary>Removed ({{ hidden | length }})</summary>
+    <ul class="memory-list">
+      {% for p in hidden %}
+      <li>
+        <form method="post" action="/memory" class="memory-row">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="name" value="{{ p.name }}">
+          <strong class="memory-name">{{ p.name }}</strong><span class="muted">{{ p.role }} · removed by {{ p.edited_by }}</span>
+          <span class="memory-actions"><button class="text-button" name="action" value="restore">Restore</button></span>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endblock %}

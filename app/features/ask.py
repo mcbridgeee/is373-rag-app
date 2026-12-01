@@ -319,6 +319,70 @@ def session_page(request: Request, session_id: str):
     return _page(request, "session.html", user=user, document=document, chunks=chunks)
 
 
+# ---- memory: the people the app has learned ------------------------------
+
+
+def _memory_page(request, user, status=200, **extra):
+    index = request.app.state.rag
+    return _page(
+        request,
+        "memory.html",
+        status,
+        user=user,
+        client=care.CLIENT,
+        people=index.people(),
+        hidden=index.people(hidden=True),
+        **extra,
+    )
+
+
+@router.get("/memory", include_in_schema=False)
+def memory_page(request: Request):
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    return _memory_page(request, user)
+
+
+@router.post("/memory", include_in_schema=False)
+def memory_change(
+    request: Request,
+    action: FormText = "",
+    name: FormText = "",
+    role: FormText = "",
+    csrf_token: FormText = "",
+):
+    """Save, add, remove or restore one person. Edits survive re-reading the transcripts."""
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    security.require_csrf(request, csrf_token)
+    index = request.app.state.rag
+    name, role = name.strip(), role.strip().lower()
+    known = {p["name"]: p for p in index.people() + index.people(hidden=True)}
+    if action in ("save", "add"):
+        if not (1 < len(name) <= 40) or not people.ROLE.match(role):
+            return _memory_page(
+                request,
+                user,
+                422,
+                error="Give a name and a one-word role in lowercase, like sister or boss.",
+            )
+        index.edit_person(name, user["username"], role=role)
+    elif action == "remove" and name in known:
+        if known[name]["source"] == "added":
+            index.forget_edit(name)
+        else:
+            index.edit_person(name, user["username"], hidden=True)
+    elif action == "restore" and name in known:
+        index.edit_person(name, user["username"], hidden=False)
+    elif action == "reset" and name in known:
+        index.forget_edit(name)
+    else:
+        raise HTTPException(400, "Unknown change.")
+    return RedirectResponse("/memory", status_code=303)
+
+
 # ---- upload --------------------------------------------------------------
 
 

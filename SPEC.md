@@ -31,14 +31,23 @@ The agreed decisions and actual evidence for this app, one section per feature. 
 
 ## RAG-002 · Keyword baseline and vector retrieval
 
-**Scope:** SQLite FTS5 keyword baseline and Chroma vector search with all-MiniLM-L6-v2 embeddings, returning chunk IDs, session, date and timestamp. Top 5 passages for now.
+**Scope:** SQLite FTS5 keyword baseline and Chroma vector search with all-MiniLM-L6-v2 embeddings, returning chunk IDs, session, date and timestamp. Since Dec 1 the Ask page defaults to hybrid retrieval (both lists merged by reciprocal rank fusion), top 8; vector and keyword alone stay selectable as the comparison.
 
 | Decision | Agreement |
 | --- | --- |
 | Vector, graph or both | Vector, with a keyword baseline; graph researched and compared but not built (see planning record) |
+| Default retriever (Dec 1) | Hybrid, top 8. Vector alone at top 5 missed passages on broad questions (the sertraline start, the Ashley argument, the breathing exercise) |
 | Issue | [#3](https://github.com/mcbridgeee/is373-rag-app/issues/3) |
 
 **Evidence:** hosted retrieval run, Nov 16 (planning record). Vector search found S02 for the paraphrase question; the keyword baseline missed it.
+
+Local run, Dec 1, real all-MiniLM-L6-v2 embeddings, retrieval only: expected sessions found across Q1 to Q4 and Q6 (18 in all). Hosted confirmation with `scripts/evaluate.py` is still to do under RAG-007.
+
+| Retriever | Top 5 | Top 8 | Top 10 |
+| --- | --- | --- | --- |
+| Keyword | 12/18 | 14/18 | 15/18 |
+| Vector | 13/18 | 14/18 | 15/18 |
+| Hybrid | 14/18 | 17/18 | 17/18 |
 
 ## RAG-003 · Grounded answers with openable citations
 
@@ -85,11 +94,13 @@ The agreed decisions and actual evidence for this app, one section per feature. 
 
 **Scope:** from Ann's peer review. Partial recall per question; a session ranked 6th to 10th is a limit miss, one outside the top 10 a retrieval miss. Issue [#11](https://github.com/mcbridgeee/is373-rag-app/issues/11).
 
-## RAG-010 · Blended search and learned people
+## RAG-010 · People the app learns from each session
 
-**Why:** broad questions missed passages. "What medication is she on?" didn't retrieve S03-C006, where she starts sertraline, and "her sister" questions missed most Ashley passages because the transcripts say "Ashley", not "sister".
+**Why:** questions use roles ("her sister"), but the transcripts mostly use names ("Ashley"). Hard-coding "Ashley = sister" wouldn't carry over to a new client.
 
-**Scope:** the Ask page now merges vector and keyword results (reciprocal rank fusion) and keeps the top 8. When a transcript is added, the model lists the people it mentions with a one-word role; a question that uses a role gets the name added before searching. The evaluation script reports this as a fourth retriever, "hybrid". Still missed: the coping question doesn't reach the S02 breathing exercise.
+**Scope:** when a transcript is imported or uploaded, one model call lists the people it mentions with a one-word role. The list is stored per session version, so an unchanged session is never sent again. A question that uses a role gets the name added before searching, and the signed-in home page shows the list. Names the model returns that aren't in the transcript are dropped. Without a Groq key nothing is extracted and search works as before.
+
+**Evidence:** tests with a stand-in extractor (extraction runs once per session, unknown names are dropped, role words expand). Not yet run against Groq: the first deploy with the key makes six calls at startup.
 
 ## RAG-009 · Restart check and versions (pending)
 

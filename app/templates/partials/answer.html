@@ -14,17 +14,17 @@
   {% if generated_note is defined and generated_note %}<p class="answer-note muted">{{ generated_note }}</p>{% endif %}
 </section>
 {% if result.hits %}
-<h2 class="eyebrow">Evidence</h2>
-<p class="evidence-help muted">The {{ result.hits | length }} passages closest to your question{{ {"vector": " by meaning", "keyword": " by exact words"}.get(method, ", by meaning and exact words together") }}, best match first. The ones marked "Cited in answer" back up a sentence above. Click a passage to read it in the transcript.</p>
+{% set searched = {"vector": "meaning only", "keyword": "exact words only"}.get(method, "meaning and exact words") %}
+<h2 class="eyebrow">Evidence: the {{ result.hits | length }} closest passages ({{ searched }})</h2>
+<p class="muted evidence-key">Best match first. Passages marked “Used in answer” are the ones the answer cites; the rest were found but not used. The ID in brackets (like S02-C004 = session 2, exchange 4) is what the answer’s citations link to.</p>
 <ol class="passages">
   {% for hit in result.hits %}
-  {% set t = hit.chunk.start[3:] if hit.chunk.start.startswith("00:") else hit.chunk.start %}
   <li id="p-{{ hit.chunk.id }}" class="passage card{% if hit.chunk.id in cited %} is-cited{% endif %}{% if context and hit.chunk.id == context.id %} is-open{% endif %}">
     <header>
-      <a class="passage-where" href="{{ cite_link(hit.chunk.id) }}">Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }}</a>
-      <span class="muted">{{ t[1:] if t[:1] == "0" else t }} into the session</span>
-      {% if hit.chunk.id in cited %}<span class="badge badge-cited">Cited in answer</span>{% endif %}
-      <span class="passage-id muted" title="Passage ID, as used in the answer's citations">{{ hit.chunk.id }}</span>
+      <span class="passage-rank">#{{ loop.index }}</span>
+      <span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date | day }} · {{ hit.chunk.start | clock }} into the session</span>
+      {% if hit.chunk.id in cited %}<span class="badge badge-cited">Used in answer</span>{% endif %}
+      <a class="passage-id" href="{{ cite_link(hit.chunk.id) }}" title="Show this passage in the transcript">[{{ hit.chunk.id }}]</a>
     </header>
     <pre>{{ hit.chunk.text }}</pre>
   </li>

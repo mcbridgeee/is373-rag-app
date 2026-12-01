@@ -23,8 +23,8 @@
       <p class="eyebrow">evidence it found</p>
       {% for hit in sample_hits %}
       <div class="preview-passage">
-        <span class="passage-id">{{ hit.chunk.id }}</span>
-        <span class="muted">Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }}</span>
+        <span class="muted">Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date | day }} · {{ hit.chunk.start | clock }} in</span>
+        <span class="passage-id">[{{ hit.chunk.id }}]</span>
         <p>{{ hit.chunk.text | truncate(150) }}</p>
       </div>
       {% endfor %}
@@ -50,7 +50,7 @@
       </div>
       {% for hit in sample_hits[:1] %}
       <div class="passage card{% if hit.chunk.id in sample_cited %} is-cited{% endif %}">
-        <header><span class="passage-id">{{ hit.chunk.id }}</span><span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date }}</span>{% if hit.chunk.id in sample_cited %}<span class="badge badge-cited">cited</span>{% endif %}</header>
+        <header><span>Session {{ hit.chunk.session_number }} · {{ hit.chunk.session_date | day }} · {{ hit.chunk.start | clock }} in</span>{% if hit.chunk.id in sample_cited %}<span class="badge badge-cited">Used in answer</span>{% endif %}<span class="passage-id">[{{ hit.chunk.id }}]</span></header>
         <p class="lp-passage-text">{{ hit.chunk.text | truncate(200) }}</p>
       </div>
       {% endfor %}

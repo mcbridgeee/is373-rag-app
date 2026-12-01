@@ -3,6 +3,7 @@
 Run inside the container so it uses the real embedding model and the real key:
 
     docker compose exec app python scripts/evaluate.py --answers
+    docker compose exec app python scripts/evaluate.py --answers --k 5
     docker compose exec app python scripts/evaluate.py --answers --k 10
     docker compose exec app python scripts/evaluate.py --answers --export   # print a copyable archive
 
@@ -31,8 +32,7 @@ import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.rag import answer as answering  # pylint: disable=wrong-import-position
-from app.rag import people  # pylint: disable=wrong-import-position
+from app.rag import answer as answering, people  # pylint: disable=wrong-import-position
 from app.rag.store import Index  # pylint: disable=wrong-import-position
 from app.settings import Settings  # pylint: disable=wrong-import-position
 
@@ -93,11 +93,10 @@ def recall(found: set, expected: list) -> dict:
 
 def run_retrievers(index: Index, question: str, k: int) -> dict:
     runs = {
+        "hybrid": index.hybrid(people.expand(question, index.people()), k=k),
         "keyword": index.keyword(question, k=k),
         "vector": index.vector(question, k=k),
         "vector_fixed": index.vector(question, k=k, strategy="fixed"),
-        # What the app uses: both searches merged, with role words expanded to names.
-        "hybrid": index.hybrid(people.expand(question, index.people()), k=k),
     }
     return {
         name: [
@@ -137,17 +136,18 @@ def report(meta: dict, rows: list) -> str:
         f"- Retrieved passages per question (k): {meta['k']}",
         f"- Embedding model: {meta['embedding']}",
         f"- Answer model: {meta['model'] or 'not run (retrieval only)'}",
+        "- Answers are written from the hybrid passages, as in the app.",
         f"- Sessions indexed: {meta['sessions']}",
         "- Context: the passages below are exactly what was sent to the model. The transcripts are fictional, so nothing was redacted.",
         "",
         "## Partial recall (expected sessions found / expected)",
         "",
-        "| # | Keyword | Vector, exchange chunks | Vector, fixed chunks | Hybrid (app) |",
+        "| # | Hybrid (the app's default) | Keyword | Vector, exchange chunks | Vector, fixed chunks |",
         "| --- | --- | --- | --- | --- |",
     ]
     for row in rows:
         cells = []
-        for name in ("keyword", "vector", "vector_fixed", "hybrid"):
+        for name in ("hybrid", "keyword", "vector", "vector_fixed"):
             r = row["recall"][name]
             if r["score"] is None:
                 cells.append(
@@ -223,7 +223,7 @@ def main() -> int:
     }
     rows = []
     for qid, kind, question, expected, also_ok in QUESTIONS:
-        retrieved, answer_hits = run_retrievers(index, question, args.k)
+        retrieved, vector_hits = run_retrievers(index, question, args.k)
         row = {
             "id": qid,
             "type": kind,
@@ -237,7 +237,7 @@ def main() -> int:
             },
         }
         if args.answers:
-            result = answering.answer(question, answer_hits)
+            result = answering.answer(question, vector_hits)
             row.update(
                 {
                     "answer": result.text,
@@ -245,7 +245,7 @@ def main() -> int:
                     "warnings": result.warnings,
                     "cited": result.cited,
                     "context": result.context,
-                    "claims": claims(result.text, answer_hits),
+                    "claims": claims(result.text, vector_hits),
                 }
             )
         rows.append(row)

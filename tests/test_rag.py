@@ -142,50 +142,26 @@ def test_vector_search_filters_by_session_range(tmp_path):
     assert hits and all(4 <= h.chunk.session_number <= 6 for h in hits)
 
 
-def test_hybrid_merges_both_searches_without_duplicates(tmp_path):
+def test_hybrid_merges_both_retrievers(tmp_path):
+    """Hybrid ranks by both lists, so exact-word hits and meaning hits both make it in."""
     index = Index(tmp_path)
     index.import_directory(ROOT / "corpus")
-    hits = index.hybrid("Has the client mentioned sertraline?", k=8)
+    question = "Has the client mentioned sertraline?"
+    hits = index.hybrid(question, k=8)
     ids = [h.chunk.id for h in hits]
-    assert len(ids) == len(set(ids)) <= 8
-    # A passage the exact-word search ranks first is never dropped from the merge.
-    assert index.keyword("Has the client mentioned sertraline?", k=1)[0].chunk.id in ids
+    assert len(ids) == 8 == len(set(ids))
     assert all(h.method == "hybrid" for h in hits)
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
+    assert index.keyword(question, k=1)[0].chunk.id in ids
+    assert index.vector(question, k=1)[0].chunk.id in ids
+    assert index.retrieve(question)[0].method == "hybrid"
 
 
-def test_people_are_learned_once_per_session_and_used_for_search(tmp_path):
-    from app.rag import people  # pylint: disable=import-outside-toplevel
-
+def test_hybrid_still_answers_when_keyword_finds_nothing(tmp_path):
     index = Index(tmp_path)
     index.import_directory(ROOT / "corpus")
-    calls = []
-
-    def fake_model(body):
-        calls.append(body)
-        found = [{"name": "Ashley", "role": "sister"}] if "Ashley" in body else []
-        # Names that are not in the transcript, and roles that are not one word, are dropped.
-        found += [{"name": "Zed", "role": "boss"}, {"name": "Dr. Patel", "role": "primary care"}]
-        return json.dumps({"people": found})
-
-    assert people.fill(index, extract=fake_model) == 6
-    assert people.fill(index, extract=fake_model) == 0  # nothing new to learn
-    assert len(calls) == 6
-    learned = index.people()
-    assert [p["name"] for p in learned] == ["Ashley"] and learned[0]["role"] == "sister"
-    assert people.expand("How is her sister?", learned) == "How is her sister? Ashley"
-    assert people.expand("How are her sisters?", learned) == "How are her sisters? Ashley"
-    assert people.expand("Did Ashley, her sister, call?", learned) == "Did Ashley, her sister, call?"
-    assert people.expand("What about work?", learned) == "What about work?"
-
-
-def test_people_need_a_key_or_an_extractor(tmp_path, monkeypatch):
-    from app.rag import people  # pylint: disable=import-outside-toplevel
-
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    index = Index(tmp_path)
-    index.import_directory(ROOT / "corpus")
-    assert people.fill(index) == 0 and index.people() == []
-    assert people.clean("not json", "Ashley") == []
+    assert index.keyword("What is the client's diagnosis?") == []
+    assert len(index.hybrid("What is the client's diagnosis?", k=8)) == 8
 
 
 # ---- answers -------------------------------------------------------------
@@ -310,3 +286,80 @@ def test_static_files_are_versioned_and_rechecked(client):
     assert f"/static/site.css?v={version}" in page
     assert f"/static/logo.svg?v={version}" in page
     assert client.get("/static/site.css").headers["cache-control"] == "no-cache"
+
+
+def test_evidence_cards_use_plain_words(client, monkeypatch):
+    """Rank, readable date and time, and "Used in answer" instead of p1 / cited."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setattr(
+        answering,
+        "_call_groq",
+        lambda question, hits, key: f"She started it [{hits[0].chunk.id}].",
+    )
+    _login(client)
+    page = client.get("/ask")
+    token = page.text.split('name="csrf_token" value="')[1].split('"')[0]
+    response = client.post("/ask", data={"question": "sertraline", "csrf_token": token})
+    assert response.status_code == 200
+    html = response.text
+    assert "meaning and exact words" in html
+    assert "#1</span>" in html and "#8</span>" in html and "#9</span>" not in html
+    assert "Used in answer" in html and ">cited<" not in html
+    assert "into the session" in html and ", 2026 ·" in html
+
+
+def test_readable_date_and_time():
+    from app.main import (  # pylint: disable=import-outside-toplevel
+        readable_date,
+        readable_time,
+    )
+
+    assert readable_date("2026-09-14") == "Sep 14, 2026"
+    assert readable_date("not a date") == "not a date"
+    assert readable_time("00:01:03") == "1:03"
+    assert readable_time("01:02:03") == "1:02:03"
+    assert readable_time("1:03") == "1:03"
+
+
+def test_people_are_learned_once_per_session_and_used_for_search(tmp_path):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    calls = []
+
+    def fake_model(body):
+        calls.append(body)
+        found = [{"name": "Ashley", "role": "sister"}] if "Ashley" in body else []
+        # Names that are not in the transcript, and roles that are not one word, are dropped.
+        found += [{"name": "Zed", "role": "boss"}, {"name": "Dr. Patel", "role": "primary care"}]
+        return json.dumps({"people": found})
+
+    assert people.fill(index, extract=fake_model) == 6
+    assert people.fill(index, extract=fake_model) == 0  # nothing new to learn
+    assert len(calls) == 6
+    learned = index.people()
+    assert [p["name"] for p in learned] == ["Ashley"] and learned[0]["role"] == "sister"
+    assert people.expand("How is her sister?", learned) == "How is her sister? Ashley"
+    assert people.expand("How are her sisters?", learned) == "How are her sisters? Ashley"
+    assert people.expand("Did Ashley, her sister, call?", learned) == "Did Ashley, her sister, call?"
+    assert people.expand("What about work?", learned) == "What about work?"
+
+
+def test_people_need_a_key_or_an_extractor(tmp_path, monkeypatch):
+    from app.rag import people  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    assert people.fill(index) == 0 and index.people() == []
+    assert people.clean("not json", "Ashley") == []
+
+
+# ---- answers -------------------------------------------------------------
+
+
+def _hits(tmp_path):
+    index = Index(tmp_path)
+    index.import_directory(ROOT / "corpus")
+    return index.keyword("sertraline", k=3)

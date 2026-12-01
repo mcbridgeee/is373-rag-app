@@ -503,7 +503,7 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .auth-points{justify-items:start;text-align:left;width:fit-content;max-width:100%}
 @media (prefers-reduced-motion:reduce){.auth-mark .bloom-still{display:block}}
 
-/* evidence cards: say where the passage is, in words */
-.evidence-help{margin:0 0 var(--space-3);font-size:.92rem;max-width:62ch}
-.passage-where{font-weight:600;color:var(--ink)}
-.passage header .passage-id{margin-left:auto;font-size:.78rem;font-weight:500}
+/* evidence cards: rank first, plain-word place in the session, ID last and quiet */
+.evidence-key{font-size:.88rem;margin:0 0 var(--space-2)}
+.passage-rank{font-weight:700}
+.passage header .passage-id{margin-left:auto;font-weight:400;font-size:.82rem}

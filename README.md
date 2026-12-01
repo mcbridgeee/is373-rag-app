@@ -15,9 +15,9 @@ corpus/S0x.md
            and, for the chunking experiment, fixed 500-character chunks (S02-F003)
   → store: SQLite FTS5 for the keyword baseline, Chroma with all-MiniLM-L6-v2 for vector search
   → upload (therapists with access): a new or changed session replaces its old passages; an identical one changes nothing
-  → people: when a session is added, the model lists who it mentions and how they relate to the client ("Ashley: sister")
-  → ask (therapists with access): retrieve the top 8 passages by meaning and exact words together (or either alone),
-           adding a person's name when the question uses their role, so "her sister" also finds "Ashley"
+  → people: when a session is added, the model lists who it mentions and their role ("Ashley: sister")
+  → ask (therapists with access): retrieve the top 8 passages, by default blending meaning and exact words (hybrid); either one alone is still selectable for comparison;
+           a question that uses a role ("her sister") also searches the name
   → answer: Groq (openai/gpt-oss-20b) answers from those passages only, citing [S02-C004]
   → check: citations to passages that weren't retrieved, or no citations at all, show a warning
 ```
@@ -73,7 +73,7 @@ The droplet already runs Traefik from the class hosting stack, so this app joins
 
 ## Evaluation
 
-`scripts/evaluate.py` runs the six planned questions (Q1 to Q6) through the keyword baseline, vector search with exchange chunks, vector search with fixed chunks, and the blended search the app uses, then records which sessions each one retrieved against the sessions I planted the answers in. Run it in the container so it uses the real embedding model:
+`scripts/evaluate.py` runs the six planned questions (Q1 to Q6) through the keyword baseline, vector search with exchange chunks, and vector search with fixed chunks, then records which sessions each one retrieved against the sessions I planted the answers in. Run it in the container so it uses the real embedding model:
 
 ```sh
 docker compose exec app python scripts/evaluate.py --answers
@@ -81,4 +81,4 @@ docker compose exec app python scripts/evaluate.py --answers
 
 ## Limits
 
-Fictional transcripts are shorter and cleaner than real recordings, so results here don't show how the app would handle messy audio. Retrieval also returns only the top eight passages, which means "how many" and "has she ever" questions can be wrong even when every retrieved passage is right; Q6 tests this directly. A real deployment would need HIPAA compliance, client consent, a business associate agreement with the AI provider, encryption and access logging, none of which this prototype has.
+Fictional transcripts are shorter and cleaner than real recordings, so results here don't show how the app would handle messy audio. Retrieval also returns only the top five passages, which means "how many" and "has she ever" questions can be wrong even when every retrieved passage is right; Q6 tests this directly. A real deployment would need HIPAA compliance, client consent, a business associate agreement with the AI provider, encryption and access logging, none of which this prototype has.

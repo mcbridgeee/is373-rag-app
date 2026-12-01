@@ -28,7 +28,7 @@ router = APIRouter()
 FormText = Annotated[str, Form()]
 MAX_QUESTION = 300
 MAX_UPLOAD_BYTES = 200_000
-TOP_K = 8
+TOP_K = 8  # with hybrid retrieval; see Index.hybrid for the recall numbers
 EXAMPLES = (
     "Has the client talked about trouble sleeping?",
     "What coping strategies have we tried?",
@@ -168,9 +168,7 @@ def ask_page(request: Request):
 
 
 @router.get("/ask/{ask_id}", include_in_schema=False)
-def ask_saved(
-    request: Request, ask_id: int, p: str | None = None, flagged: int = 0
-):
+def ask_saved(request: Request, ask_id: int, p: str | None = None, flagged: int = 0):
     """Reopen one of your own past answers; p picks the passage shown in context."""
     user, refused = care.page_access(request, _refusal(request))
     if refused:

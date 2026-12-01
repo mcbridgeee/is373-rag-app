@@ -451,3 +451,30 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .faq summary{cursor:pointer;font-weight:600;font-size:1.05rem;list-style-position:inside}
 .faq details p{margin:var(--space-2) 0 0;opacity:.85;max-width:62ch}
 @media (min-width:900px){.lp-split{grid-template-columns:.9fr 1.1fr;gap:var(--space-6)}}
+
+/* signed-in home: chart band, one ask box, two plain lists */
+.chart-band{display:grid;gap:var(--space-4);margin-top:var(--space-4);padding:var(--space-4) var(--space-5);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.chart-who{display:flex;align-items:center;gap:var(--space-3)}
+.chart-who .eyebrow{margin:0 0 2px}
+.chart-name{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0;font-size:1.6rem}
+.chart-facts{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-5);margin:0}
+.chart-facts dt{font-size:.72rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.65}
+.chart-facts dd{margin:2px 0 0;font-variant-numeric:tabular-nums}
+.home-ask{padding:var(--space-6) 0 var(--space-5)}
+.home-ask h2{font-size:clamp(1.6rem,3.4vw,2.2rem);max-width:none;margin-bottom:var(--space-4)}
+.home-ask .quick-ask textarea{min-height:96px;font-size:1.05rem;background:var(--surface);border-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+.quick-ask-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3)}
+.quick-ask-row p{margin:0;font-size:.92rem}
+.home-try{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:var(--space-3) 0 0;font-size:.92rem}
+.home-try .suggestion{display:inline-flex;width:auto;min-height:0;padding:6px 14px;border-radius:999px;font-size:.9rem}
+.home-cols{display:grid;gap:var(--space-5);padding-top:var(--space-5);border-top:1px solid var(--line)}
+.home-list{list-style:none;margin:0;padding:0}
+.home-list li{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);padding:12px 0;border-bottom:1px solid var(--line)}
+.home-list a{text-decoration:none}
+.home-list a:hover{text-decoration:underline}
+.home-list .muted{flex:none;font-size:.85rem;font-variant-numeric:tabular-nums}
+.home-timeline{margin-top:var(--space-2)}
+.home-timeline .muted{font-variant-numeric:tabular-nums}
+.home-note{margin:var(--space-6) 0 0;font-size:.9rem}
+@media (min-width:760px){.chart-band{grid-template-columns:auto 1fr;align-items:center}.chart-facts{justify-content:flex-end}}
+@media (min-width:900px){.home-cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:var(--space-6)}}

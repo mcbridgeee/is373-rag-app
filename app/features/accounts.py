@@ -196,6 +196,7 @@ def dashboard(request: Request):
 def _home(request, user):
     """What the signed-in home shows: who you are, your client, and your recent work."""
     from app import care, history  # pylint: disable=import-outside-toplevel
+    from app.features.ask import EXAMPLES  # pylint: disable=import-outside-toplevel
 
     settings = request.app.state.settings
     context = {
@@ -204,6 +205,7 @@ def _home(request, user):
         "sessions": [],
         "recent": [],
         "counts": {"asked": 0, "pinned": 0},
+        "examples": EXAMPLES[:3],
     }
     if user["role"] != "admin":
         context["has_access"] = care.has_access(settings, user["username"])

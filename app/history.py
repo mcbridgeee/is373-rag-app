@@ -105,7 +105,10 @@ def recent(settings, username, client_id) -> list[dict]:
             " WHERE username = ? AND client_id = ? ORDER BY pinned DESC, id DESC LIMIT ?",
             (username, client_id, LIMIT),
         ).fetchall()
-    return [dict(row) for row in rows]
+    return [
+        {**row, "asked_on": time.strftime("%Y-%m-%d", time.gmtime(row["asked_at"]))}
+        for row in map(dict, rows)
+    ]
 
 
 def count(settings, username, client_id) -> dict:

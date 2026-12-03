@@ -105,11 +105,11 @@ def require_admin(request: Request) -> dict[str, str]:
     return user
 
 
-def _cookie(response: Response, settings: Settings, value: str) -> None:
+def _cookie(response: Response, settings: Settings, value: str, minutes: int | None = None) -> None:
     response.set_cookie(
         settings.cookie_name,
         value,
-        max_age=settings.session_minutes * 60,
+        max_age=(minutes or settings.session_minutes) * 60,
         secure=settings.cookie_secure,
         httponly=True,
         samesite="lax",
@@ -117,10 +117,12 @@ def _cookie(response: Response, settings: Settings, value: str) -> None:
     )
 
 
-def _new_session(settings: Settings, user_id: str | None) -> tuple[str, str, int]:
+def _new_session(
+    settings: Settings, user_id: str | None, minutes: int | None = None
+) -> tuple[str, str, int]:
     session_id = secrets.token_urlsafe(32)
     token = secrets.token_urlsafe(32)
-    expires = _now() + settings.session_minutes * 60
+    expires = _now() + (minutes or settings.session_minutes) * 60
     with connect(settings) as connection:
         connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (_now(),))
         connection.execute(
@@ -256,10 +258,24 @@ def _consume_attempt(request: Request, username: str) -> None:
     _consume_buckets(request, ((f"user:{username}", 5), (f"ip:{client}", 30)), "login")
 
 
+# "Keep me signed in on this device": the chat opens without a login screen for
+# two weeks. The session can still be revoked on the server by logging out.
+REMEMBER_MINUTES = 14 * 24 * 60
+
+
 def login(
-    request: Request, response: Response, username: str, password: str
+    request: Request,
+    response: Response,
+    username: str,
+    password: str,
+    remember: bool = False,
 ) -> dict[str, str]:
-    """Authenticate, rotate the pre-session, and issue a short-lived signed cookie."""
+    """Authenticate, rotate the pre-session, and issue a signed cookie.
+
+    The cookie lasts settings.session_minutes, or two weeks when the person
+    asks to stay signed in on this device.
+    """
+    minutes = REMEMBER_MINUTES if remember else None
     settings = _settings(request)
     username = username.strip().lower()
     _consume_attempt(request, username)
@@ -271,7 +287,7 @@ def login(
     if not row or not valid:
         raise HTTPException(401, "The username or password is incorrect.")
     previous = _request_session(request)
-    session_id, _, expires = _new_session(settings, row["id"])
+    session_id, _, expires = _new_session(settings, row["id"], minutes)
     with connect(settings) as connection:
         if previous:
             connection.execute(
@@ -293,7 +309,7 @@ def login(
         algorithm="HS256",
         headers={"typ": TOKEN_TYPE},
     )
-    _cookie(response, settings, token)
+    _cookie(response, settings, token, minutes)
     return {key: row[key] for key in ("id", "username", "role")}
 
 

@@ -522,3 +522,7 @@ h3{font-family:var(--font-text);font-weight:600;letter-spacing:-.005em}
 .memory-hidden{margin-top:24px}
 .memory-hidden summary{cursor:pointer;opacity:.8}
 .memory-label{margin-top:24px}
+
+/* login: stay signed in */
+.remember{display:flex;align-items:center;gap:10px;font-size:.95rem;cursor:pointer}
+.remember input{width:18px;height:18px;accent-color:var(--ink)}

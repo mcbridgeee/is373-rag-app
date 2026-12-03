@@ -82,3 +82,13 @@ if (find) {
     count.textContent = term ? `${shown} of ${exchanges.length} exchanges match` : "";
   });
 }
+
+// Enter asks; Shift+Enter adds a line (but not while an input method is composing).
+const question = document.getElementById("question");
+if (question && question.tagName === "TEXTAREA") {
+  question.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    question.form.requestSubmit();
+  });
+}

@@ -78,7 +78,7 @@
         <input type="hidden" name="chat_id" value="{{ chat_id or '' }}">
         <label class="c-attach" for="transcript" title="Add a session transcript (.md)"><span aria-hidden="true">+</span><span class="c-sr">Add a session transcript</span></label>
         <label class="c-sr" for="message">Message about {{ client.name.split()[0] }}</label>
-        <textarea id="message" name="message" rows="1" maxlength="300" placeholder="Message about {{ client.name.split()[0] }}" required></textarea>
+        <textarea id="message" name="message" rows="1" maxlength="300" enterkeyhint="send" autocomplete="off" placeholder="Message about {{ client.name.split()[0] }}" required></textarea>
         <button class="c-send" type="submit" aria-label="Send">↑</button>
       </form>
       {% if not messages %}

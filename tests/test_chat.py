@@ -281,3 +281,20 @@ def test_the_app_can_be_installed(client):
     assert data["display"] == "standalone" and data["start_url"] == "/"
     for icon in data["icons"]:
         assert client.get(icon["src"]).status_code == 200
+
+
+def test_enter_sends_and_the_box_is_ready_to_type(client):
+    """The professor's demo: pressing Enter must send. chat.js does it; this checks the wiring.
+
+    The keyboard behaviour itself (Enter sends, Shift+Enter adds a line, Enter
+    while an input method is composing does nothing) is checked in a real
+    browser, since CI runs no browser.
+    """
+    _account(client, "therapist")
+    _login(client, "therapist")
+    page = client.get("/chat").text
+    assert 'enterkeyhint="send"' in page and 'id="message"' in page
+    assert '<script src="/static/chat.js' in page
+    script = client.get("/static/chat.js").text
+    assert 'event.key !== "Enter" || event.shiftKey || event.isComposing' in script
+    assert "composer.requestSubmit()" in script

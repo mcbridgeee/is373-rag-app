@@ -24,17 +24,28 @@
   };
 
   // ---- the message box ---------------------------------------------------
+  const sendButton = composer.querySelector(".c-send");
+  // Send is only clickable when there is something to send and nothing on its way.
+  const refreshSend = () => {
+    sendButton.disabled = busy || box.value.trim().length < 2;
+  };
   const resize = () => {
     box.style.height = "auto";
     box.style.height = Math.min(box.scrollHeight, 160) + "px";
+    refreshSend();
   };
   box.addEventListener("input", resize);
+  // Enter sends; Shift+Enter adds a line. While an input method is still
+  // composing a word (isComposing, or key code 229 in older Safari), Enter
+  // confirms the word instead of sending.
   box.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      composer.requestSubmit();
-    }
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    if (!sendButton.disabled) composer.requestSubmit();
   });
+  // Start typing right away on a computer; on a phone, opening the keyboard
+  // unasked would cover the chat.
+  if (window.matchMedia("(pointer: fine)").matches) box.focus({ preventScroll: true });
 
   const bubble = (className, text) => {
     const div = document.createElement("div");
@@ -113,6 +124,7 @@
     const mine = bubble("c-me", text);
     box.value = "";
     resize();
+    composer.setAttribute("aria-busy", "true");
     scrollDown();
     const stop = typing([
       `Searching ${sessionCount} sessions`,
@@ -135,7 +147,9 @@
       box.value = text;
     } finally {
       busy = false;
-      box.focus();
+      composer.removeAttribute("aria-busy");
+      resize();
+      box.focus({ preventScroll: true });
     }
   };
 
@@ -153,6 +167,7 @@
     const file = fileInput.files[0];
     if (!file || busy) return;
     busy = true;
+    refreshSend();
     clearEmpty();
     const mine = bubble("c-me", `📄 ${file.name}`);
     const stop = typing(["Reading the transcript", "Adding its passages to the search"]);
@@ -175,9 +190,20 @@
     } finally {
       busy = false;
       fileInput.value = "";
+      refreshSend();
     }
   });
   upload.addEventListener("submit", (event) => event.preventDefault());
+  const attach = composer.querySelector(".c-attach");
+  attach.setAttribute("tabindex", "0");
+  attach.setAttribute("role", "button");
+  attach.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      fileInput.click();
+    }
+  });
+  resize();
 
   // ---- the source panel and client card -------------------------------------
   const readableDate = (iso) => {

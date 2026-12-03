@@ -11,6 +11,16 @@ from app.rag.store import Hit
 
 NOT_MENTIONED = "The transcripts don't mention this."
 CITATION = re.compile(r"\[(S\d{2}-[CF]\d{3})\]")
+# Models sometimes group IDs: [S06-C010, S05-C002] or [S06-C010; S05-C002].
+CITATION_GROUP = re.compile(r"\[(S\d{2}-[CF]\d{3}(?:\s*[,;]\s*S\d{2}-[CF]\d{3})+)\]")
+
+
+def split_citations(text: str) -> str:
+    """Rewrite grouped citations as one bracket per ID so each links and is checked."""
+    return CITATION_GROUP.sub(
+        lambda m: "".join(f"[{i}]" for i in re.split(r"\s*[,;]\s*", m.group(1))),
+        text,
+    )
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 MAX_OUTPUT_TOKENS = 500
@@ -200,6 +210,7 @@ def answer(question: str, hits: list[Hit], generate=None) -> Answer:
         return Answer(text=NO_RESPONSE, hits=hits)
     if not text:
         return Answer(text=EMPTY_RESPONSE, hits=hits)
+    text = split_citations(text)
     cited, warnings = check_citations(text, hits)
     warnings += check_support(text, hits)
     return Answer(

@@ -457,3 +457,16 @@ def test_naming_the_wrong_session_is_flagged():
         "sleep?", hits, generate=lambda q, h: "In session 4 she was up late [S02-C005]."
     )
     assert any("session 4" in w for w in result.warnings)
+
+
+def test_grouped_citations_become_separate_links():
+    """Found in the Dec 3 run: "[S06-C010, S05-C002]" was neither linked nor checked."""
+    hits = _real_hits(["S05-C002", "S06-C010"])
+    result = answering.answer(
+        "sleep?",
+        hits,
+        generate=lambda q, h: "Sertraline fixed her sleep [S06-C010, S05-C002].",
+    )
+    assert result.cited == ["S06-C010", "S05-C002"]
+    assert "[S06-C010][S05-C002]" in result.text
+    assert ("S05-C002", "S05-C002") in answering.segments(result.text)

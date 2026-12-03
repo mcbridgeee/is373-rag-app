@@ -1,0 +1,43 @@
+{# Chat messages. Each answer's citations are buttons that open the source panel
+   (chat.js); without JavaScript they are links to the passage in its transcript. #}
+{% for message in messages %}
+{% if message.role == "user" %}
+<div class="c-msg c-me" id="m{{ message.id }}">
+  {% if message.kind == "upload" %}<p><span aria-hidden="true">📄</span> {{ message.text }}</p>{% else %}<p>{{ message.text }}</p>{% endif %}
+</div>
+{% else %}
+<div class="c-msg c-them c-kind-{{ message.kind }}" id="m{{ message.id }}">
+  {% if message.kind == "answer" %}
+    <p class="c-answer">{% for piece, ref in message.segments %}{% if ref %}<a class="c-cite" href="/sessions/{{ ref[:3] }}#{{ ref }}" data-passage="{{ ref }}" aria-label="Source {{ ref }}">{{ ref }}</a>{% else %}{{ piece }}{% endif %}{% endfor %}</p>
+    {% if message.sources %}
+    <details class="c-sources">
+      <summary>Sources ({{ message.sources | length }})</summary>
+      <ul>
+        {% for chunk in message.sources %}
+        <li><a href="/sessions/{{ chunk.session_id }}#{{ chunk.id }}" data-passage="{{ chunk.id }}"><b>{{ chunk.id }}</b> Session {{ chunk.session_number }} · {{ chunk.session_date | day }} · {{ chunk.start | clock }}</a></li>
+        {% endfor %}
+      </ul>
+      <p class="c-quiet">Found {{ message.searched }} passages by meaning and exact words; the answer used these.</p>
+    </details>
+    {% endif %}
+    {% if message.warnings %}
+    <details class="c-check">
+      <summary>Check {{ message.warnings | length }} thing{{ "s" if message.warnings | length != 1 }} before using this</summary>
+      {% for warning in message.warnings %}<p>{{ warning }}</p>{% endfor %}
+    </details>
+    {% endif %}
+  {% elif message.kind == "people" %}
+    <p>{{ message.text }}</p>
+    {% if message.data.people %}
+    <ul class="c-chips">{% for person in message.data.people %}<li>{{ person.name }}<span>, {{ person.role }}</span></li>{% endfor %}</ul>
+    <p class="c-meta"><a href="/memory">Edit the people list</a></p>
+    {% endif %}
+  {% elif message.kind == "import" %}
+    <p>{{ message.text }}</p>
+    <p class="c-meta"><a href="/sessions/{{ message.data.session_id }}">Open the transcript</a></p>
+  {% else %}
+    <p>{{ message.text }}</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endfor %}

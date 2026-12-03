@@ -28,6 +28,7 @@
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
       </div>
+      <label class="remember"><input type="checkbox" name="remember" value="1" checked> Keep me signed in on this device</label>
       <button class="button" type="submit">Log in</button>
     </form>
     {% if request.app.state.settings.allow_signup %}<p>New here? <a class="text-link" href="/signup">Create an account</a></p>{% endif %}

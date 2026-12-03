@@ -156,8 +156,9 @@ def login_submit(
     username: FormText = "",
     password: FormText = "",
     csrf_token: FormText = "",
+    remember: FormText = "",
 ):
-    """Log in and go to the dashboard, or show one generic error."""
+    """Log in and go straight to the chat, or show one generic error."""
     try:
         security.require_csrf(request, csrf_token)
     except HTTPException as error:
@@ -172,9 +173,15 @@ def login_submit(
             error="Enter your username and password.",
             username=_valid_username(username),
         )
-    redirect = RedirectResponse("/dashboard", status_code=303)
+    redirect = RedirectResponse("/", status_code=303)
     try:
-        security.login(request, redirect, credentials.username, credentials.password)
+        security.login(
+            request,
+            redirect,
+            credentials.username,
+            credentials.password,
+            remember=remember == "1",
+        )
     except HTTPException as error:
         return _page(
             request,

@@ -87,7 +87,19 @@ def model_name() -> str:
     return os.environ.get("GROQ_MODEL", DEFAULT_MODEL)
 
 
-def _call_groq(question: str, hits: list[Hit], key: str) -> str:
+EARLIER_RULE = (
+    "Earlier in this chat (only to work out what the new question refers to; "
+    "never cite or repeat it as evidence):"
+)
+
+
+def user_content(question: str, hits: list[Hit], earlier: str = "") -> str:
+    """The user turn sent to the model: earlier turns if any, the passages, the question."""
+    context = f"{EARLIER_RULE}\n{earlier}\n\n" if earlier else ""
+    return f"{context}Passages:\n\n{_passages(hits)}\n\nQuestion: {question}"
+
+
+def _call_groq(question: str, hits: list[Hit], key: str, earlier: str = "") -> str:
     """One chat completion. Retries once without optional fields if Groq rejects them."""
     body = {
         "model": model_name(),
@@ -98,7 +110,7 @@ def _call_groq(question: str, hits: list[Hit], key: str) -> str:
             {"role": "system", "content": SYSTEM_PROMPT},
             {
                 "role": "user",
-                "content": f"Passages:\n\n{_passages(hits)}\n\nQuestion: {question}",
+                "content": user_content(question, hits, earlier),
             },
         ],
     }
@@ -190,8 +202,12 @@ def check_support(text: str, hits: list[Hit]) -> list[str]:
     return warnings
 
 
-def answer(question: str, hits: list[Hit], generate=None) -> Answer:
-    """Generate from retrieved passages only; with no key, show the passages alone."""
+def answer(question: str, hits: list[Hit], generate=None, earlier: str = "") -> Answer:
+    """Generate from retrieved passages only; with no key, show the passages alone.
+
+    ``earlier`` is the chat so far, so a follow-up like "did it help?" can be
+    understood. Citations are still checked against this question's passages only.
+    """
     if not hits:
         return Answer(text=NOT_MENTIONED, hits=[])
     key = os.environ.get("GROQ_API_KEY", "")
@@ -201,7 +217,12 @@ def answer(question: str, hits: list[Hit], generate=None) -> Answer:
             "The passages below are what retrieval found.",
             hits=hits,
         )
-    call = generate or (lambda q, h: _call_groq(q, h, key))
+    if generate is not None:
+        call = generate
+    elif earlier:
+        call = lambda q, h: _call_groq(q, h, key, earlier=earlier)  # noqa: E731
+    else:
+        call = lambda q, h: _call_groq(q, h, key)  # noqa: E731
     try:
         text = _calls.submit(call, question, hits).result(timeout=ANSWER_DEADLINE)
     except Late:

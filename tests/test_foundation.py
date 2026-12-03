@@ -53,11 +53,11 @@ def test_unknown_route_and_security_headers(client):
 def test_brand_text_is_escaped(client, tmp_path, monkeypatch):
     """Content is data, not a route for an HTML script to execute."""
     brand = branding.load_brand()
-    brand["headline"] = '<script>alert("never")</script>'
+    brand["summary"] = '<script>alert("never")</script>'
     path = tmp_path / "brand.json"
     path.write_text(json.dumps(brand))
     monkeypatch.setattr(branding, "BRAND_FILE", path)
-    response = client.get("/")
+    response = client.get("/login")
     assert "<script>alert" not in response.text
     assert "&lt;script&gt;" in response.text
 

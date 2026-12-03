@@ -1,0 +1,130 @@
+<!doctype html>
+{% set brand = request.app.state.brand() %}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F1EC">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{ brand.name }}">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% if messages %}{{ title }} · {% endif %}{{ brand.name }}</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg?v={{ asset_version }}">
+  <link rel="apple-touch-icon" href="/static/icon-180.png?v={{ asset_version }}">
+  <link rel="stylesheet" href="/brand.css">
+  <link rel="stylesheet" href="/static/site.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/static/chat.css?v={{ asset_version }}">
+</head>
+<body class="c-body">
+<a class="skip-link" href="#message">Skip to the message box</a>
+<div class="c-app" id="app">
+
+  <aside class="c-rail" id="rail" aria-label="Chats and menu">
+    <div class="c-rail-head">
+      <a class="c-brand" href="/chat"><img src="/static/logo.svg?v={{ asset_version }}" alt="" width="28" height="28">{{ brand.name }}</a>
+      <a class="c-icon c-rail-close" href="#app" aria-label="Close the menu">✕</a>
+    </div>
+    <a class="c-new" href="/chat"><span aria-hidden="true">✎</span> New chat</a>
+    <nav class="c-chats" aria-label="Past chats">
+      <p class="c-label">Past chats</p>
+      {% for item in chats %}
+      <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}>{{ item.title }}</a>
+      {% else %}
+      <p class="c-quiet">Your chats will be listed here.</p>
+      {% endfor %}
+    </nav>
+    <nav class="c-menu" aria-label="More">
+      <a href="/sessions">Sessions</a>
+      <a href="/memory">People</a>
+      <a href="/dashboard">Settings</a>
+      {% if chat_id %}<form method="post" action="/chat/{{ chat_id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Delete this chat</button></form>{% endif %}
+      <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Log out</button></form>
+    </nav>
+  </aside>
+
+  <main class="c-main" id="main">
+    <header class="c-top">
+      <a class="c-icon c-menu-button" href="#rail" aria-label="Open the menu">☰</a>
+      <details class="c-switch">
+        <summary><span class="c-avatar" aria-hidden="true">JA</span><span class="c-switch-name">{{ client.name }}</span><span class="c-quiet">{{ sessions | length }} sessions</span><span class="c-caret" aria-hidden="true">▾</span></summary>
+        <div class="c-switch-menu">
+          <p class="c-label">Client</p>
+          <a class="c-switch-item" href="/chat" aria-current="true"><span class="c-avatar" aria-hidden="true">JA</span><span>{{ client.name }}<small>Last session {{ (sessions | last).session_date | day if sessions else "none yet" }}</small></span><span aria-hidden="true">✓</span></a>
+          <a class="c-switch-item" href="#client-card" data-open="client-card"><span class="c-avatar c-avatar-plain" aria-hidden="true">i</span><span>About {{ client.name.split()[0] }}<small>Sessions and people</small></span></a>
+          <p class="c-quiet c-switch-note">This demo has one fictional client. Each chat stays with one client.</p>
+        </div>
+      </details>
+      <a class="c-icon c-new-small" href="/chat" aria-label="New chat">✎</a>
+    </header>
+
+    <section class="c-thread" id="thread" aria-label="{{ title }}" aria-live="polite" data-sessions="{{ sessions | length }}">
+      {% if messages %}
+        {% include "partials/chat_messages.html" %}
+      {% else %}
+      <div class="c-empty" id="empty">
+        <img src="/static/logo.svg?v={{ asset_version }}" alt="" width="48" height="48">
+        <h1 class="c-hello">{{ greeting }}, {{ user.username }}.</h1>
+        <p>Ask about {{ client.name.split()[0] }}'s sessions, or add a new transcript with +. Every answer shows where it came from.</p>
+      </div>
+      {% endif %}
+      <span id="latest"></span>
+    </section>
+
+    <div class="c-dock">
+      {% if error %}<p class="c-error" role="alert">{{ error }}</p>{% endif %}
+      <form class="c-composer" id="composer" method="post" action="/chat">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="chat_id" value="{{ chat_id or '' }}">
+        <label class="c-attach" for="transcript" title="Add a session transcript (.md)"><span aria-hidden="true">+</span><span class="c-sr">Add a session transcript</span></label>
+        <label class="c-sr" for="message">Message about {{ client.name.split()[0] }}</label>
+        <textarea id="message" name="message" rows="1" maxlength="300" enterkeyhint="send" autocomplete="off" placeholder="Message about {{ client.name.split()[0] }}" required></textarea>
+        <button class="c-send" type="submit" aria-label="Send">↑</button>
+      </form>
+      {% if not messages %}
+      <form class="c-suggestions" id="suggestions" method="post" action="/chat" aria-label="Suggested questions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% for text in suggestions %}<button type="submit" name="message" value="{{ text }}">{{ text }}</button>{% endfor %}
+      </form>
+      {% endif %}
+      <form class="c-upload" id="upload" method="post" action="/chat/upload" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="chat_id" value="{{ chat_id or '' }}">
+        <input id="transcript" name="transcript" type="file" accept=".md,text/markdown" required>
+        <button type="submit" class="c-upload-send">Add transcript</button>
+      </form>
+      <p class="c-disclaimer">Fictional client data only. Not a clinical tool.</p>
+    </div>
+  </main>
+
+  <div class="c-backdrop" aria-hidden="true"></div>
+  <aside class="c-panel" id="source" aria-labelledby="source-title" hidden>
+    <div class="c-grab" aria-hidden="true"></div>
+    <div class="c-panel-head"><p class="c-label">Source</p><button class="c-icon" type="button" data-close aria-label="Close the source">✕</button></div>
+    <h2 id="source-title" class="c-panel-title"></h2>
+    <p class="c-quiet c-panel-date"></p>
+    <ol class="c-passages"></ol>
+    <a class="c-link c-panel-full" href="/sessions">Open the full transcript</a>
+  </aside>
+
+  <aside class="c-panel c-card" id="client-card" aria-labelledby="card-title">
+    <div class="c-grab" aria-hidden="true"></div>
+    <div class="c-panel-head"><p class="c-label">Client</p><a class="c-icon" href="#app" data-close aria-label="Close the client card">✕</a></div>
+    <h2 id="card-title" class="c-panel-title">{{ client.name }}</h2>
+    <p class="c-quiet">{{ client.dob }} · {{ client.mrn }} · fictional</p>
+    <h3 class="c-label c-card-label">Sessions</h3>
+    <ol class="c-timeline">
+      {% for session in sessions %}
+      <li><a href="/sessions/{{ session.id }}"><b>Session {{ session.session_number }}</b> <span class="c-quiet">{{ session.session_date | day }}</span>{% if session.note %}<span>{{ session.note }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ol>
+    <h3 class="c-label c-card-label">People she has talked about</h3>
+    {% if people %}
+    <ul class="c-people">{% for person in people %}<li>{{ person.name }}<span class="c-quiet">, {{ person.role }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="c-quiet">None learned yet.</p>{% endif %}
+    <a class="c-link" href="/memory">Edit the people list</a>
+  </aside>
+</div>
+<script src="/static/chat.js?v={{ asset_version }}" defer></script>
+</body>
+</html>

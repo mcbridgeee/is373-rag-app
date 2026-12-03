@@ -7,14 +7,14 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import branding, database, security, history
+from app import branding, chat, database, security, history
 from app import care
-from app.features import accounts, ask, demo, roles
+from app.features import accounts, ask, chat as chat_feature, demo, roles
 from app.rag import answer, people
 from app.rag.store import Index
 from app.settings import Settings
@@ -50,6 +50,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     with database.connect(settings) as connection:
         connection.executescript(care.SCHEMA)
         connection.executescript(history.SCHEMA)
+        connection.executescript(chat.SCHEMA)
     rag = Index(settings.rag_dir, embedder=embedder)
     imported = rag.import_directory(settings.corpus, vectors=import_vectors)
     # Uploaded versions win over the bundled ones, so a restart keeps them.
@@ -82,6 +83,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
     application.include_router(accounts.router)
     application.include_router(roles.router)
     application.include_router(ask.router)
+    application.include_router(chat_feature.router)
     application.include_router(demo.router)
     application.state.feature_flags = lambda: {
         "accounts": any(route.path == "/api/me" for route in accounts.router.routes),
@@ -123,10 +125,33 @@ def create_app(settings=None, embedder=None, import_vectors=True):
 
     @application.get("/", include_in_schema=False)
     def home(request: Request):
-        return application.state.templates.TemplateResponse(
-            request=request,
-            name="home.html",
-            context=demo.landing_context(application),
+        """There is no landing page: you arrive in the chat, or sign in first."""
+        user = security.authenticate(request)
+        if user is None:
+            return RedirectResponse("/login", status_code=303)
+        if user["role"] == "admin":
+            return RedirectResponse("/admin", status_code=303)
+        return RedirectResponse("/chat", status_code=303)
+
+    @application.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        """Lets a phone install the chat to its home screen and open it full screen."""
+        brand = branding.load_brand()
+        return JSONResponse(
+            {
+                "name": brand["name"],
+                "short_name": brand["name"],
+                "start_url": "/",
+                "scope": "/",
+                "display": "standalone",
+                "background_color": "#F4F1EC",
+                "theme_color": "#F4F1EC",
+                "icons": [
+                    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                ],
+            },
+            media_type="application/manifest+json",
         )
 
     @application.get("/docs", include_in_schema=False)

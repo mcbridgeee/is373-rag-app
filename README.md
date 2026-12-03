@@ -6,6 +6,10 @@ Agreed decisions, evidence and links to every issue are in [SPEC.md](SPEC.md).
 
 All six transcripts are fictional: one invented client (Jenny Alvarez) and therapist (Dr. Aris Thorne) over six weekly sessions. This is a class prototype, so it is not a clinical tool and must not hold real patient data. The planning record, including the decision trail and evaluation questions, lives in [is373-individual-planning](https://github.com/mcbridgeee/is373-individual-planning/blob/main/2-rag-technical.md).
 
+## Using it
+
+After logging in, a therapist lands in a chat about their client. Each visit starts a fresh chat, and past chats are listed in the menu. One message box does everything: a question gets an answer with a small chip after each claim, and clicking a chip opens that passage with the exchanges around it (beside the chat on a computer, as a sheet on a phone). "Sources" under an answer lists every passage it used. A follow-up like "did it help right away?" is read together with the previous question, and the model sees the last two turns only to understand what the question refers to; its citations are still checked against the passages retrieved for this question. Dropping a `.md` transcript in with + imports it, and "who has she talked about?" lists the people the app has learned. Sessions, the people list and settings sit behind the menu, and the app can be added to a phone's home screen. "Keep me signed in on this device" makes the session last two weeks instead of 15 minutes. The design history is in [docs/progress](docs/progress).
+
 ## How it works
 
 ```

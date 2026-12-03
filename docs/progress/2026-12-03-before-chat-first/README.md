@@ -27,4 +27,4 @@ The screenshots come from a local run of `main` at commit `6d65c13`, the same co
 - On a phone, the ask form puts the client details and search settings before the question box.
 - Every screen except the answer is a page to read, not a conversation.
 
-The route chosen and the after screenshots will be added in a later note.
+The route I chose and why are in [the decision note](../2026-12-03-chat-first-decision/README.md). After screenshots will be added once the change is live.

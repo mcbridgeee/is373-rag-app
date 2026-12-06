@@ -119,9 +119,46 @@ def test_typing_a_name_opens_that_client(client):
         follow_redirects=False,
     )
     assert found.status_code == 303 and found.headers["location"] == "/clients/C01"
-    missing = client.post("/chat", data={"message": "Marcus", "csrf_token": token})
+    # Two clients called Jenny: the list narrows to both instead of guessing.
+    both = client.post("/chat", data={"message": "jenny", "csrf_token": token})
+    assert both.status_code == 200
+    assert "Jenny Alvarez" in both.text and "Jenny Rhodes" in both.text
+    assert "Marcus Reed" not in both.text
+    missing = client.post("/chat", data={"message": "Zelda", "csrf_token": token})
     assert missing.status_code == 422 and "No client named" in missing.text
-    assert "No client matches" in client.get("/chat?q=marcus").text
+    assert "No client matches" in client.get("/chat?q=zelda").text
+
+
+def test_placeholder_clients_can_be_opened_but_not_asked_about(client):
+    _account(client, "therapist")
+    token = _login(client, "therapist")
+    listed = client.get("/chat").text
+    assert listed.index("Jenny Alvarez") < listed.index("Marcus Reed")
+    page = client.get("/clients/C02?switched_from=C01")
+    assert "No sessions with Marcus Reed yet." in page.text
+    assert "Switched from Jenny Alvarez." in page.text
+    assert 'id="transcript"' not in page.text and "disabled" in page.text
+    refused = client.post(
+        "/api/chat",
+        json={"message": "How is he sleeping?", "client_id": "C02"},
+        headers={"X-CSRF-Token": token},
+    )
+    assert refused.status_code == 409
+
+
+def test_the_chat_shows_your_name(client):
+    _account(client, "therapist")
+    _login(client, "therapist")
+    assert ">therapist</span>" in client.get("/clients/C01").text
+    settings = client.get("/dashboard")
+    assert "Your name in the chat" in settings.text
+    saved = client.post(
+        "/settings/name",
+        data={"display_name": "  Dr.  Thorne ", "csrf_token": _form_token(settings)},
+        follow_redirects=False,
+    )
+    assert saved.status_code == 303
+    assert ">Dr. Thorne</span>" in client.get("/clients/C01").text
 
 
 def test_a_client_space_shows_their_chats_sessions_and_card(client):
@@ -329,6 +366,39 @@ def test_a_chat_can_be_deleted(client, monkeypatch):
     )
     assert gone.status_code == 200 and str(gone.url).endswith("/clients/C01")
     assert client.get(made["url"]).status_code == 404
+
+
+def test_a_chat_can_be_pinned_to_the_top(client, monkeypatch):
+    _fake_model(monkeypatch)
+    _account(client, "therapist")
+    token = _login(client, "therapist")
+    made = [
+        client.post(
+            "/api/chat",
+            json={"message": question, "client_id": "C01"},
+            headers={"X-CSRF-Token": token},
+        ).json()
+        for question in ("What medication is she on?", "How is she sleeping?")
+    ]
+    page = client.get(made[0]["url"])
+    assert ">Pin</button>" in page.text and "Pinned</p>" not in page.text
+    pinned = client.post(
+        f"/chat/{made[0]['chat_id']}/pin",
+        data={"pinned": "1", "csrf_token": _form_token(page)},
+    )
+    assert ">Unpin</button>" in pinned.text
+    # The pinned chat is listed first, under Pinned, though the other is newer.
+    listed = pinned.text
+    assert (
+        listed.index("Pinned</p>")
+        < listed.index("What medication is she on?</a>")
+        < listed.index("How is she sleeping?</a>")
+    )
+    unpinned = client.post(
+        f"/chat/{made[0]['chat_id']}/pin",
+        data={"pinned": "0", "csrf_token": _form_token(pinned)},
+    )
+    assert "Pinned</p>" not in unpinned.text
 
 
 def test_the_app_can_be_installed(client):

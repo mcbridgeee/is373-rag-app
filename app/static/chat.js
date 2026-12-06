@@ -343,6 +343,13 @@
     if (event.key === "Escape" && app.classList.contains("has-panel")) closePanels();
   });
 
+  // Deleting a chat can't be undone, so ask first.
+  document.querySelectorAll("form[data-confirm]").forEach((form) =>
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    })
+  );
+
   // Open on the latest message, not the top of a long chat.
   if (thread.querySelector(".c-msg")) thread.lastElementChild.scrollIntoView({ block: "end" });
 })();

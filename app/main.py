@@ -51,6 +51,7 @@ def create_app(settings=None, embedder=None, import_vectors=True):
         connection.executescript(care.SCHEMA)
         connection.executescript(history.SCHEMA)
         connection.executescript(chat.SCHEMA)
+        chat.upgrade(connection)
     rag = Index(settings.rag_dir, embedder=embedder)
     imported = rag.import_directory(settings.corpus, vectors=import_vectors)
     # Uploaded versions win over the bundled ones, so a restart keeps them.
@@ -147,8 +148,16 @@ def create_app(settings=None, embedder=None, import_vectors=True):
                 "background_color": "#F4F1EC",
                 "theme_color": "#F4F1EC",
                 "icons": [
-                    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
+                    {
+                        "src": "/static/icon-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                    },
+                    {
+                        "src": "/static/icon-512.png",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                    },
                 ],
             },
             media_type="application/manifest+json",

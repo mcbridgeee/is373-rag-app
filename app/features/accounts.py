@@ -223,6 +223,7 @@ def _home(request, user):
     settings = request.app.state.settings
     context = {
         "user": _public(user),
+        "display_name": user.get("display_name") or "",
         "client": care.CLIENT,
         "sessions": [],
         "recent": [],
@@ -244,6 +245,23 @@ def _home(request, user):
                 settings, user["username"], care.CLIENT["id"]
             )
     return context
+
+
+@router.post("/settings/name", include_in_schema=False)
+def name_submit(
+    request: Request, display_name: FormText = "", csrf_token: FormText = ""
+):
+    """Set the name the chat shows for you, such as "Dr. Thorne"."""
+    user = security.authenticate(request)
+    if user is None:
+        return RedirectResponse("/login", status_code=303)
+    security.require_csrf(request, csrf_token)
+    from app import database  # pylint: disable=import-outside-toplevel
+
+    database.set_display_name(
+        request.app.state.settings, user["username"], display_name
+    )
+    return RedirectResponse("/dashboard#your-name", status_code=303)
 
 
 @router.post("/logout", include_in_schema=False)

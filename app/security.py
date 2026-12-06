@@ -78,7 +78,8 @@ def authenticate(request: Request) -> dict[str, str] | None:
         return None
     with connect(settings) as connection:
         row = connection.execute(
-            """SELECT users.id, users.username, users.role, sessions.id AS session_id
+            """SELECT users.id, users.username, users.role, users.display_name,
+                      sessions.id AS session_id
                FROM sessions JOIN users ON users.id = sessions.user_id
                WHERE sessions.id = ? AND users.id = ?
                  AND sessions.revoked = 0 AND sessions.expires_at > ?""",

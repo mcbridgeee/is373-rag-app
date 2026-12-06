@@ -1,7 +1,8 @@
 <!doctype html>
 {% set brand = request.app.state.brand() %}
-{% macro face(person) %}<span class="c-avatar" aria-hidden="true">{{ person.initials }}</span>{% endmacro %}
+{% macro face(person) %}<span class="c-avatar c-tone-{{ person.tone }}" aria-hidden="true">{{ person.initials }}</span>{% endmacro %}
 {% macro seen(person, start=True) %}{% if person.last_seen %}{{ "Last" if start else "last" }} seen {{ person.last_seen | day }}{% else %}{{ "No" if start else "no" }} sessions yet{% endif %}{% endmacro %}
+{% macro chat_actions() %}<form method="post" action="/chat/{{ chat_id }}/pin"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="pinned" value="{{ '0' if pinned else '1' }}"><button type="submit">{{ "Unpin" if pinned else "Pin" }}</button></form><form method="post" action="/chat/{{ chat_id }}/delete" data-confirm="Delete this chat? This can't be undone."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Delete</button></form>{% endmacro %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -57,24 +58,33 @@
     <nav class="c-space" aria-label="{{ client.name }}">
       <a class="c-space-head" href="#client-card" data-open="client-card">
         <span class="c-space-name">{{ client.name }}</span>
-        <span class="c-quiet">Age {{ client.age }} · {{ client.sessions | length }} sessions<br>{{ seen(client) }}</span>
+        <span class="c-quiet">Age {{ client.age }}{% if client.sessions %} · {{ client.sessions | length }} sessions{% endif %}<br>{{ seen(client) }}</span>
       </a>
       <a class="c-new" href="/clients/{{ client.id }}"><span aria-hidden="true">+</span> New chat</a>
       <div class="c-chats">
-        <p class="c-label">Chats</p>
-        {% for item in chats %}
-        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}>{{ item.title }}</a>
-        {% else %}
-        <p class="c-quiet">Chats about {{ client.name }} will be listed here.</p>
+        {% set pinned_chats = chats | selectattr("pinned") | list %}
+        {% if pinned_chats %}
+        <p class="c-label">Pinned</p>
+        {% for item in pinned_chats %}
+        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}><span class="c-pin" aria-hidden="true">●</span> {{ item.title }}</a>
         {% endfor %}
+        {% endif %}
+        <p class="c-label">Chats</p>
+        {% for item in chats | rejectattr("pinned") %}
+        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}>{{ item.title }}</a>
+        {% else %}{% if not pinned_chats %}
+        <p class="c-quiet">Chats about {{ client.name }} will be listed here.</p>
+        {% endif %}{% endfor %}
       </div>
       <div class="c-chats c-sessions">
         <p class="c-label">Sessions</p>
         {% for session in client.sessions | reverse %}
         <a href="/sessions/{{ session.id }}">Session {{ session.session_number }} · {{ session.session_date | day }}</a>
+        {% else %}
+        <p class="c-quiet">No sessions yet.</p>
         {% endfor %}
       </div>
-      {% if chat_id %}<form class="c-delete" method="post" action="/chat/{{ chat_id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Delete this chat</button></form>{% endif %}
+      {% if chat_id %}<div class="c-actions c-actions-side">{{ chat_actions() }}</div>{% endif %}
     </nav>
     {% endif %}
   </div>
@@ -87,11 +97,12 @@
         {{ face(client) }}<span><b>{{ client.name }}</b><small>Age {{ client.age }} · {{ seen(client, False) }}</small></span><span class="c-caret" aria-hidden="true">▾</span>
       </a>
       <h1 class="c-title">{{ title }}</h1>
+      {% if chat_id %}<div class="c-actions c-actions-top">{{ chat_actions() }}</div>{% endif %}
       <a class="c-icon c-new-small" href="/clients/{{ client.id }}" aria-label="New chat about {{ client.name }}">✎</a>
       {% else %}
       <span class="c-bar c-bar-brand">{{ brand.name }}</span>
       {% endif %}
-      <span class="c-who c-quiet">{{ user.username }}</span>
+      <span class="c-who c-quiet" title="Signed in as {{ user.username }}">{{ user.display_name or user.username }}</span>
     </header>
 
     <section class="c-thread" id="thread" aria-label="{{ title }}" aria-live="polite" data-sessions="{{ client.sessions | length if client else 0 }}">
@@ -104,7 +115,7 @@
         <p>Pick a client to start a chat. Answers only ever use that client's transcripts.</p>
         <ul class="c-pick-list">
           {% for person in clients %}
-          <li><a class="c-pick-row" href="/clients/{{ person.id }}" data-name="{{ person.name | lower }}">{{ face(person) }}<span><b>{{ person.name }}</b><small>{{ seen(person) }} · {{ person.sessions | length }} sessions</small></span><span class="c-caret" aria-hidden="true">›</span></a></li>
+          <li><a class="c-pick-row" href="/clients/{{ person.id }}" data-name="{{ person.name | lower }}">{{ face(person) }}<span><b>{{ person.name }}</b><small>{{ seen(person) }}{% if person.sessions %} · {{ person.sessions | length }} sessions{% else %} · placeholder{% endif %}</small></span><span class="c-caret" aria-hidden="true">›</span></a></li>
           {% else %}
           <li class="c-quiet">No client matches “{{ query }}”. <a href="/chat">Show everyone</a></li>
           {% endfor %}
@@ -113,6 +124,12 @@
       </div>
       {% elif messages %}
         {% include "partials/chat_messages.html" %}
+      {% elif client.placeholder %}
+      <div class="c-empty" id="empty">
+        <p class="c-opened">Opened {{ client.name }}</p>
+        <h2 class="c-hello">No sessions with {{ client.name }} yet.</h2>
+        <p>{{ client.name }} is a placeholder in this demo, so there are no transcripts to ask about. Jenny Alvarez is the client with sessions.</p>
+      </div>
       {% else %}
       <div class="c-empty" id="empty">
         <p class="c-opened">Opened {{ client.name }} · {{ seen(client, False) }}</p>
@@ -129,7 +146,11 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="chat_id" value="{{ chat_id or '' }}">
         <input type="hidden" name="client_id" value="{{ client.id if client else '' }}">
-        {% if client %}
+        {% if client and client.placeholder %}
+        <label class="c-sr" for="message">Message about {{ client.name }}</label>
+        <textarea id="message" name="message" rows="1" placeholder="No transcripts to ask about yet" disabled></textarea>
+        <button class="c-send" type="submit" aria-label="Send" disabled>↑</button>
+        {% elif client %}
         <label class="c-attach" for="transcript" title="Add a session transcript (.md)"><span aria-hidden="true">+</span><span class="c-sr">Add a session transcript</span></label>
         <label class="c-sr" for="message">Message about {{ client.name }}</label>
         <textarea id="message" name="message" rows="1" maxlength="300" enterkeyhint="send" autocomplete="off" placeholder="Ask about {{ client.name }}" required></textarea>
@@ -140,14 +161,14 @@
         <button class="c-send" type="submit" aria-label="Open this client">↑</button>
         {% endif %}
       </form>
-      {% if client and not messages %}
+      {% if client and not client.placeholder and not messages %}
       <form class="c-suggestions" id="suggestions" method="post" action="/chat" aria-label="Suggested questions">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="client_id" value="{{ client.id }}">
         {% for text in suggestions %}<button type="submit" name="message" value="{{ text }}">{{ text }}</button>{% endfor %}
       </form>
       {% endif %}
-      {% if client %}
+      {% if client and not client.placeholder %}
       <form class="c-upload" id="upload" method="post" action="/chat/upload" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="chat_id" value="{{ chat_id or '' }}">
@@ -180,6 +201,8 @@
     <ol class="c-timeline">
       {% for session in client.sessions %}
       <li><a href="/sessions/{{ session.id }}"><b>Session {{ session.session_number }}</b> <span class="c-quiet">{{ session.session_date | day }}</span>{% if session.note %}<span>{{ session.note }}</span>{% endif %}</a></li>
+      {% else %}
+      <li class="c-quiet">No sessions yet. This client is a placeholder in the demo.</li>
       {% endfor %}
     </ol>
     <h3 class="c-label c-card-label">People {{ client.name }} has talked about</h3>

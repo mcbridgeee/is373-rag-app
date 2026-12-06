@@ -149,6 +149,7 @@ def _chat_page(request, user, client, chat_id=None, status=200, **extra):
             raise HTTPException(404, "No such chat.")
         context.update(
             title=found["title"],
+            pinned=bool(found["pinned"]),
             messages=_render_ready(chat.messages(settings, chat_id)),
         )
     context.update(extra)
@@ -410,6 +411,26 @@ async def chat_upload(
         request, transcript, client, int(chat_id) if chat_id.isdigit() else None, user
     )
     return RedirectResponse(f"/chat/{current}#latest", status_code=303)
+
+
+@router.post("/chat/{chat_id}/pin", include_in_schema=False)
+def chat_pin(
+    request: Request, chat_id: int, pinned: FormText = "1", csrf_token: FormText = ""
+):
+    """Pin a chat to the top of the client's chats, or unpin it."""
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    security.require_csrf(request, csrf_token)
+    client = _client_of_chat(request, user, chat_id)
+    chat.set_pinned(
+        request.app.state.settings,
+        user["username"],
+        client["id"],
+        chat_id,
+        pinned == "1",
+    )
+    return RedirectResponse(f"/chat/{chat_id}", status_code=303)
 
 
 @router.post("/chat/{chat_id}/delete", include_in_schema=False)

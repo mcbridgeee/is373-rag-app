@@ -2,6 +2,7 @@
 {% set brand = request.app.state.brand() %}
 {% macro face(person) %}<span class="c-avatar c-tone-{{ person.tone }}" aria-hidden="true">{{ person.initials }}</span>{% endmacro %}
 {% macro seen(person, start=True) %}{% if person.last_seen %}{{ "Last" if start else "last" }} seen {{ person.last_seen | day }}{% else %}{{ "No" if start else "no" }} sessions yet{% endif %}{% endmacro %}
+{% macro chat_actions() %}<form method="post" action="/chat/{{ chat_id }}/pin"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="pinned" value="{{ '0' if pinned else '1' }}"><button type="submit">{{ "Unpin" if pinned else "Pin" }}</button></form><form method="post" action="/chat/{{ chat_id }}/delete" data-confirm="Delete this chat? This can't be undone."><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Delete</button></form>{% endmacro %}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -61,12 +62,19 @@
       </a>
       <a class="c-new" href="/clients/{{ client.id }}"><span aria-hidden="true">+</span> New chat</a>
       <div class="c-chats">
-        <p class="c-label">Chats</p>
-        {% for item in chats %}
-        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}>{{ item.title }}</a>
-        {% else %}
-        <p class="c-quiet">Chats about {{ client.name }} will be listed here.</p>
+        {% set pinned_chats = chats | selectattr("pinned") | list %}
+        {% if pinned_chats %}
+        <p class="c-label">Pinned</p>
+        {% for item in pinned_chats %}
+        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}><span class="c-pin" aria-hidden="true">●</span> {{ item.title }}</a>
         {% endfor %}
+        {% endif %}
+        <p class="c-label">Chats</p>
+        {% for item in chats | rejectattr("pinned") %}
+        <a href="/chat/{{ item.id }}"{% if item.id == chat_id %} aria-current="page"{% endif %}>{{ item.title }}</a>
+        {% else %}{% if not pinned_chats %}
+        <p class="c-quiet">Chats about {{ client.name }} will be listed here.</p>
+        {% endif %}{% endfor %}
       </div>
       <div class="c-chats c-sessions">
         <p class="c-label">Sessions</p>
@@ -76,7 +84,7 @@
         <p class="c-quiet">No sessions yet.</p>
         {% endfor %}
       </div>
-      {% if chat_id %}<form class="c-delete" method="post" action="/chat/{{ chat_id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Delete this chat</button></form>{% endif %}
+      {% if chat_id %}<div class="c-actions c-actions-side">{{ chat_actions() }}</div>{% endif %}
     </nav>
     {% endif %}
   </div>
@@ -89,6 +97,7 @@
         {{ face(client) }}<span><b>{{ client.name }}</b><small>Age {{ client.age }} · {{ seen(client, False) }}</small></span><span class="c-caret" aria-hidden="true">▾</span>
       </a>
       <h1 class="c-title">{{ title }}</h1>
+      {% if chat_id %}<div class="c-actions c-actions-top">{{ chat_actions() }}</div>{% endif %}
       <a class="c-icon c-new-small" href="/clients/{{ client.id }}" aria-label="New chat about {{ client.name }}">✎</a>
       {% else %}
       <span class="c-bar c-bar-brand">{{ brand.name }}</span>

@@ -50,9 +50,6 @@
 .c-chats a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .c-chats a[aria-current]{background:var(--surface);font-weight:600}
 .c-chats .c-quiet{margin:0 8px;line-height:1.4}
-.c-delete{margin:auto 0 0}
-.c-delete button{background:none;border:0;padding:7px 8px;font:inherit;font-size:.88rem;opacity:.7;cursor:pointer;color:inherit;border-radius:8px}
-.c-delete button:hover{opacity:1;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 
 /* main column */
 .c-main{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -221,3 +218,11 @@
 .c-tone-2{background:#c9c2d6}
 .c-tone-3{background:#e2c4b3}
 .c-tone-4{background:#bccbd6}
+/* pin and delete: beside the chat title on a computer, in the menu on a phone */
+.c-actions{display:flex;gap:6px;flex:none}
+.c-actions form{margin:0}
+.c-actions button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:999px;padding:5px 13px;font:inherit;font-size:.86rem;cursor:pointer}
+.c-actions button:hover{border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
+.c-actions-side{display:none;margin-top:auto}
+.c-pin{font-size:.6em;opacity:.55;vertical-align:.2em}
+@media (max-width:759px){.c-actions-top{display:none}.c-actions-side{display:flex}}

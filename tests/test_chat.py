@@ -368,6 +368,39 @@ def test_a_chat_can_be_deleted(client, monkeypatch):
     assert client.get(made["url"]).status_code == 404
 
 
+def test_a_chat_can_be_pinned_to_the_top(client, monkeypatch):
+    _fake_model(monkeypatch)
+    _account(client, "therapist")
+    token = _login(client, "therapist")
+    made = [
+        client.post(
+            "/api/chat",
+            json={"message": question, "client_id": "C01"},
+            headers={"X-CSRF-Token": token},
+        ).json()
+        for question in ("What medication is she on?", "How is she sleeping?")
+    ]
+    page = client.get(made[0]["url"])
+    assert ">Pin</button>" in page.text and "Pinned</p>" not in page.text
+    pinned = client.post(
+        f"/chat/{made[0]['chat_id']}/pin",
+        data={"pinned": "1", "csrf_token": _form_token(page)},
+    )
+    assert ">Unpin</button>" in pinned.text
+    # The pinned chat is listed first, under Pinned, though the other is newer.
+    listed = pinned.text
+    assert (
+        listed.index("Pinned</p>")
+        < listed.index("What medication is she on?</a>")
+        < listed.index("How is she sleeping?</a>")
+    )
+    unpinned = client.post(
+        f"/chat/{made[0]['chat_id']}/pin",
+        data={"pinned": "0", "csrf_token": _form_token(pinned)},
+    )
+    assert "Pinned</p>" not in unpinned.text
+
+
 def test_the_app_can_be_installed(client):
     manifest = client.get("/manifest.webmanifest")
     assert manifest.headers["content-type"].startswith("application/manifest+json")

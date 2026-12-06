@@ -16,6 +16,14 @@
     </form>
   </header>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if not is_admin %}
+  <form class="name-form" id="your-name" method="post" action="/settings/name">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="display_name">Your name in the chat</label>
+    <input id="display_name" name="display_name" maxlength="60" value="{{ display_name }}" placeholder="e.g. Dr. Thorne" autocomplete="name">
+    <button class="button button-secondary button-small" type="submit">Save</button>
+  </form>
+  {% endif %}
 
   {% if is_admin %}
   <div class="home-grid">

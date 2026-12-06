@@ -27,9 +27,29 @@ CLIENT = {
     "dob": "1997-04-18",
     "mrn": "DEMO-0001",
 }
-# Every client this practice has. The demo has one; the chat's client list,
-# search and switching are built for many.
-CLIENTS = (CLIENT,)
+# Every client this practice has. Only Jenny has transcripts; the others are
+# empty placeholders so the client list, search and switching look and work as
+# they would for a real caseload. They can be opened but not asked about.
+PLACEHOLDERS = tuple(
+    {
+        "id": f"C0{n}",
+        "name": name,
+        "dob": dob,
+        "mrn": f"DEMO-000{n}",
+        "placeholder": True,
+    }
+    for n, (name, dob) in enumerate(
+        (
+            ("Marcus Reed", "1988-02-11"),
+            ("Priya Natarajan", "1993-09-30"),
+            ("Jenny Rhodes", "2001-06-05"),
+            ("Sam Okafor", "1979-12-19"),
+            ("Daniel Kim", "1996-03-24"),
+        ),
+        start=2,
+    )
+)
+CLIENTS = (CLIENT, *PLACEHOLDERS)
 
 
 def find_client(client_id: str) -> dict | None:

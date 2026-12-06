@@ -208,3 +208,16 @@
 }
 @keyframes c-sheet{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.c-msg.c-fresh,.c-panel,.c-dots i{animation:none}.c-side{transition:none}}
+
+/* Lists never wrap into a second column (site.css lets nav links wrap), and
+   text that doesn't fit ends in "…" instead of being cut off. */
+.c-space,.c-clients,.c-menu{flex-wrap:nowrap}
+.c-space>*,.c-rail>*,.c-clients>*,.c-chats>*{min-width:0;max-width:100%;box-sizing:border-box;flex-shrink:0}
+.c-client>span:not(.c-avatar),.c-pick-row>span:nth-child(2),.c-bar>span:nth-child(2){min-width:0;flex:1}
+.c-client b,.c-client small,.c-pick-row b,.c-pick-row small,.c-bar b,.c-bar small,.c-space-name,.c-new,.c-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-who{max-width:30%}
+/* each client gets their own calm face colour */
+.c-tone-1{background:#d9c7a7}
+.c-tone-2{background:#c9c2d6}
+.c-tone-3{background:#e2c4b3}
+.c-tone-4{background:#bccbd6}

@@ -67,6 +67,21 @@ def initialize(settings: Settings) -> None:
             CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
             CREATE INDEX IF NOT EXISTS attempts_start ON login_attempts(started_at);
             """)
+        # The name shown in the chat, such as "Dr. Thorne". Added after launch,
+        # so older databases get the column here.
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
+        if "display_name" not in columns:
+            connection.execute("ALTER TABLE users ADD COLUMN display_name TEXT")
+
+
+def set_display_name(settings: Settings, username: str, name: str) -> bool:
+    """The name a therapist goes by in the app; blank clears it."""
+    with connect(settings) as connection:
+        result = connection.execute(
+            "UPDATE users SET display_name = ? WHERE username = ?",
+            (" ".join(name.split())[:60] or None, username.strip().lower()),
+        )
+        return result.rowcount == 1
 
 
 def set_role(settings: Settings, username: str, role: str) -> bool:

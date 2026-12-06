@@ -376,6 +376,8 @@ nav{font-size:.95rem;font-weight:500}
 .home-who .home-title{margin:0 0 var(--space-1)}
 .home-who p{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .home-logout{margin:0}
+.name-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 24px;font-size:.95rem}
+.name-form input{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;min-width:0;flex:0 1 240px}
 .stats{list-style:none;margin:var(--space-4) 0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:var(--space-3)}
 .stats li{display:grid;gap:var(--space-1);padding:var(--space-3) var(--space-4);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
 .stat-value{font-size:1.5rem;font-weight:700;line-height:1.2}

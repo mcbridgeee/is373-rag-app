@@ -77,7 +77,8 @@ def _summary(request, client: dict) -> dict:
     The demo's transcripts all belong to its one client, so the index's
     sessions are that client's sessions.
     """
-    sessions = request.app.state.rag.sessions()
+    placeholder = bool(client.get("placeholder"))
+    sessions = [] if placeholder else request.app.state.rag.sessions()
     for session in sessions:
         session["note"] = care.SESSION_NOTES.get(session["id"], "")
     born = date.fromisoformat(client["dob"])
@@ -86,6 +87,8 @@ def _summary(request, client: dict) -> dict:
     return {
         **client,
         "initials": _initials(client["name"]),
+        "tone": care.CLIENTS.index(client) % 5 if client in care.CLIENTS else 0,
+        "placeholder": placeholder,
         "sessions": sessions,
         "last_seen": sessions[-1]["session_date"] if sessions else None,
         "age": age,
@@ -97,6 +100,7 @@ def _clients(request, query: str = "") -> list[dict]:
     found = [_summary(request, c) for c in care.CLIENTS]
     if query:
         found = [c for c in found if query.lower() in c["name"].lower()]
+    found.sort(key=lambda c: c["name"])
     return sorted(found, key=lambda c: c["last_seen"] or "", reverse=True)
 
 
@@ -123,7 +127,7 @@ def _page_context(request, user, client=None, query="") -> dict:
         context.update(
             client=_summary(request, client),
             chats=chat.recent(settings, user["username"], client["id"]),
-            people=request.app.state.rag.people(),
+            people=[] if client.get("placeholder") else request.app.state.rag.people(),
         )
     return context
 
@@ -192,8 +196,17 @@ def is_follow_up(message: str) -> bool:
     return bool(FOLLOW_UP.search(message)) or len(message.split()) <= 4
 
 
+def _no_placeholders(client: dict) -> None:
+    """Placeholder clients have no transcripts, so nothing can be asked or added."""
+    if client.get("placeholder"):
+        raise HTTPException(
+            409, f"{client['name']} is a placeholder with no transcripts in this demo."
+        )
+
+
 def _reply(request, user, client: dict, message: str, chat_id: int | None) -> int:
     """Store the message and Throughline's reply. Returns the chat's id."""
+    _no_placeholders(client)
     settings = request.app.state.settings
     index = request.app.state.rag
     stored = []
@@ -233,6 +246,7 @@ def _reply(request, user, client: dict, message: str, chat_id: int | None) -> in
 
 async def _import(request, upload: UploadFile, client: dict, chat_id, user) -> int:
     """Import a transcript dropped into the chat and reply with what changed."""
+    _no_placeholders(client)
     settings = request.app.state.settings
     index = request.app.state.rag
     if chat_id is not None and not chat.owns(

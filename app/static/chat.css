@@ -7,45 +7,68 @@
 .c-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;text-decoration:none;font-size:1.05rem;background:none;border:0;color:inherit;cursor:pointer;flex:none}
 .c-icon:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 
-.c-app{display:grid;grid-template-columns:268px minmax(0,1fr);height:100dvh}
+.c-app{display:grid;grid-template-columns:272px minmax(0,1fr);height:100dvh}
+.c-app.has-client{grid-template-columns:272px 264px minmax(0,1fr)}
+.c-side{display:contents}
 
-/* rail: new chat, past chats, and the tucked-away pages */
-.c-rail{display:flex;flex-direction:column;gap:14px;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-right:1px solid var(--line);background:color-mix(in srgb,var(--surface) 55%,var(--paper));overflow:auto}
+/* the client list: every client, like the servers down the side of a chat app */
+.c-rail{display:flex;flex-direction:column;gap:12px;padding:18px 12px calc(14px + env(safe-area-inset-bottom));border-right:1px solid var(--line);background:color-mix(in srgb,var(--surface) 55%,var(--paper));overflow:auto;min-height:0}
 .c-rail-head{display:flex;align-items:center;justify-content:space-between}
 .c-brand{display:flex;align-items:center;gap:9px;font:500 1.55rem/1 var(--font-brand);text-decoration:none;padding:4px 6px}
 .c-rail-close{display:none}
-.c-new{display:flex;gap:8px;align-items:center;border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:12px;padding:9px 12px;font-weight:600;font-size:.95rem;text-decoration:none;background:var(--surface)}
-.c-new:hover{border-color:var(--ink)}
-.c-chats{display:flex;flex-direction:column;gap:2px;flex-wrap:nowrap}
-.c-chats .c-label{margin:6px 8px 6px}
-.c-chats a{display:block;padding:7px 9px;border-radius:9px;text-decoration:none;font-size:.93rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.c-chats a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.c-chats a[aria-current]{background:color-mix(in srgb,var(--accent) 45%,transparent)}
-.c-chats .c-quiet{margin:0 8px}
-.c-menu{margin-top:auto;display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line);padding-top:10px;flex-wrap:nowrap}
-.c-menu a,.c-menu button{display:block;text-align:left;text-decoration:none;padding:7px 8px;border-radius:8px;font-size:.93rem;background:none;border:0;color:inherit;cursor:pointer;width:100%}
+.c-find{position:relative}
+.c-find input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:9px 44px 9px 12px;font:inherit;font-size:.93rem;color:inherit}
+.c-find input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.c-kbd{position:absolute;right:9px;top:50%;transform:translateY(-50%);font:500 .7rem/1 var(--font-text);border:1px solid var(--line);border-radius:6px;padding:3px 5px;opacity:.6}
+.c-clients{display:flex;flex-direction:column;gap:2px}
+.c-clients .c-label{margin:6px 8px 4px}
+.c-client{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;text-decoration:none;border-left:3px solid transparent}
+.c-client:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.c-client[aria-current]{background:color-mix(in srgb,var(--accent) 30%,var(--paper));border-left-color:var(--ink)}
+.c-client b,.c-pick-row b,.c-bar b{display:block;font-weight:600;font-size:.95rem;line-height:1.3}
+.c-client small,.c-pick-row small,.c-bar small{display:block;font-size:.8rem;opacity:.65;line-height:1.3}
+.c-client[hidden],.c-pick-list li[hidden]{display:none}
+.c-count{margin:auto 8px 0}
+.c-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font:600 .74rem/1 var(--font-text);letter-spacing:.02em;flex:none}
+.c-menu{display:flex;flex-direction:column;border-top:1px solid var(--line);padding-top:8px}
+.c-menu a,.c-menu button{display:flex;align-items:center;gap:10px;text-align:left;text-decoration:none;padding:7px 8px;border-radius:8px;font-size:.93rem;background:none;border:0;color:inherit;cursor:pointer;width:100%}
 .c-menu a:hover,.c-menu button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .c-menu form{margin:0}
+.c-glyph{width:22px;text-align:center;opacity:.7}
+
+/* the client's space: their name once, a new chat, their chats and sessions */
+.c-space{display:flex;flex-direction:column;gap:12px;padding:18px 14px calc(14px + env(safe-area-inset-bottom));border-right:1px solid var(--line);background:color-mix(in srgb,var(--accent) 20%,var(--paper));overflow:auto;min-height:0}
+.c-space-head{display:block;text-decoration:none;padding:2px 6px 4px;border-radius:10px}
+.c-space-head:hover .c-space-name{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.c-space-name{display:block;font:500 1.6rem/1.15 var(--font-display);letter-spacing:-.01em}
+.c-space-head .c-quiet{display:block;margin-top:4px;font-size:.84rem}
+.c-new{display:flex;gap:8px;align-items:center;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:12px;padding:9px 12px;font-weight:600;font-size:.95rem;text-decoration:none;background:var(--surface)}
+.c-new:hover{border-color:var(--ink)}
+.c-chats{display:flex;flex-direction:column;gap:2px}
+.c-chats .c-label{margin:8px 8px 4px}
+.c-chats a{display:block;padding:7px 9px;border-radius:9px;text-decoration:none;font-size:.93rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-chats a:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.c-chats a[aria-current]{background:var(--surface);font-weight:600}
+.c-chats .c-quiet{margin:0 8px;line-height:1.4}
+.c-delete{margin:auto 0 0}
+.c-delete button{background:none;border:0;padding:7px 8px;font:inherit;font-size:.88rem;opacity:.7;cursor:pointer;color:inherit;border-radius:8px}
+.c-delete button:hover{opacity:1;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 
 /* main column */
 .c-main{display:flex;flex-direction:column;min-width:0;min-height:0}
-.c-top{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 20px;position:relative}
-.c-menu-button,.c-new-small{display:none}
-.c-switch{position:relative}
-.c-switch summary{list-style:none;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 4px;background:var(--surface);cursor:pointer;font-size:.95rem}
-.c-switch summary::-webkit-details-marker{display:none}
-.c-switch[open] summary,.c-switch summary:hover{border-color:color-mix(in srgb,var(--ink) 35%,transparent)}
-.c-switch-name{font-weight:600}
-.c-caret{opacity:.55;font-size:.8rem}
-.c-avatar{width:28px;height:28px;border-radius:50%;background:var(--accent);display:grid;place-items:center;font:600 .7rem/1 var(--font-text);flex:none}
-.c-avatar-plain{background:none;border:1px solid var(--line);font-family:var(--font-display);font-size:.9rem;font-style:italic}
-.c-switch-menu{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:300px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px rgba(20,30,36,.14);padding:10px}
-.c-switch-menu .c-label{margin:4px 8px 6px}
-.c-switch-item{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;text-decoration:none;font-size:.95rem}
-.c-switch-item:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.c-switch-item span:nth-child(2){flex:1}
-.c-switch-item small{display:block;font-size:.78rem;opacity:.62}
-.c-switch-note{margin:8px 8px 2px;line-height:1.4}
+.c-top{display:flex;align-items:center;gap:10px;padding:14px 24px;min-height:40px}
+.c-title{font:500 1.3rem/1.2 var(--font-display);margin:0;max-width:none;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-who{margin-left:auto}
+.c-menu-button,.c-new-small,.c-bar{display:none}
+.c-caret{opacity:.55;font-size:.85rem}
+.c-switched{align-self:center;margin:0;padding:7px 14px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:.88rem}
+.c-switched a{color:inherit;font-weight:600}
+.c-opened{display:inline-block;margin:0 0 14px;padding:6px 13px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:.86rem;opacity:1}
+.c-empty .c-opened{opacity:1;font-size:.86rem}
+.c-pick-list{list-style:none;margin:20px 0 12px;padding:0;display:flex;flex-direction:column;gap:10px;max-width:560px}
+.c-pick-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-decoration:none}
+.c-pick-row span:nth-child(2){flex:1}
+.c-pick-row:hover,.c-pick-row:focus-visible{border-color:color-mix(in srgb,var(--ink) 45%,transparent);box-shadow:0 4px 18px rgba(20,30,36,.06)}
 
 .c-thread{flex:1;overflow-y:auto;padding:12px max(24px,calc((100% - 760px)/2)) 24px;display:flex;flex-direction:column;gap:22px;scroll-padding-bottom:24px}
 .c-empty{margin:auto 0;padding:24px 0 8px}
@@ -98,7 +121,7 @@
 .c-composer[aria-busy] .c-send{opacity:.3}
 /* visible keyboard focus everywhere in the chat */
 .c-app :is(a,button,summary,label,textarea,[tabindex]):focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
-.c-composer textarea:focus-visible{outline:none}
+.c-app .c-composer textarea:focus-visible{outline:none}
 .c-suggestions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .c-suggestions button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 13px;font-size:.92rem;line-height:1.35;cursor:pointer;color:inherit}
 .c-suggestions button:hover{border-color:color-mix(in srgb,var(--ink) 40%,transparent)}
@@ -133,32 +156,55 @@
 .c-people li{border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:.88rem}
 .c-backdrop{display:none}
 
-/* wide screens: the panel sits beside the chat */
-@media (min-width:1100px){
-  .c-app.has-panel,.c-app:has(.c-card:target){grid-template-columns:268px minmax(0,1fr) 400px}
+/* the source panel and client card slide over the chat, except on very wide screens */
+@media (min-width:1500px){
+  .c-app.has-panel,.c-app:has(.c-card:target){grid-template-columns:272px 264px minmax(0,1fr) 400px}
 }
-/* medium screens: the panel slides over the chat from the right */
-@media (min-width:760px) and (max-width:1099px){
+@media (min-width:760px) and (max-width:1499px){
   .c-panel{position:fixed;top:0;right:0;bottom:0;width:min(420px,90vw);z-index:30;box-shadow:-10px 0 40px rgba(20,30,36,.14)}
 }
-/* phones: the rail becomes a drawer and the panel a bottom sheet */
+/* laptops: with a client open, the client list folds to faces only */
+@media (min-width:760px) and (max-width:1199px){
+  .c-app.has-client{grid-template-columns:72px 256px minmax(0,1fr)}
+  .has-client .c-rail{padding-inline:10px;align-items:center}
+  .has-client .c-fold{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .has-client .c-brand{padding:4px 0}
+  .has-client .c-client{padding:6px;border-left:0;border-radius:50%}
+  .has-client .c-client[aria-current]{box-shadow:0 0 0 2px var(--ink)}
+  .has-client .c-clients{margin-top:8px}
+  .has-client .c-menu{margin-top:auto;width:100%}
+  .has-client .c-menu a,.has-client .c-menu button{justify-content:center;padding:8px 0}
+}
+/* phones: one column; the menu holds the client list and the client's space,
+   the client stays pinned at the top, and the panel is a bottom sheet */
 @media (max-width:759px){
-  .c-app{grid-template-columns:minmax(0,1fr)}
-  .c-rail{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;transform:translateX(-102%);transition:transform .22s ease;box-shadow:10px 0 40px rgba(20,30,36,.18);padding-top:calc(18px + env(safe-area-inset-top))}
-  .c-rail:target{transform:none}
+  .c-app,.c-app.has-client{grid-template-columns:minmax(0,1fr)}
+  .c-side{display:flex;flex-direction:column;position:fixed;inset:0 auto 0 0;width:min(320px,88vw);z-index:40;overflow:auto;transform:translateX(-102%);transition:transform .22s ease;box-shadow:10px 0 40px rgba(20,30,36,.18);background:var(--paper)}
+  .c-side:target{transform:none}
+  .c-side .c-rail,.c-side .c-space{border-right:0;overflow:visible;flex:none}
+  .c-side .c-rail{padding-top:calc(18px + env(safe-area-inset-top))}
+  .c-kbd{display:none}
+  .c-count{margin-top:4px}
+  .has-client .c-space{order:-1}
+  .has-client .c-space{padding-top:calc(18px + env(safe-area-inset-top))}
+  .has-client .c-rail{padding-top:18px;border-top:1px solid var(--line)}
+  .has-client .c-rail-head{display:none}
   .c-rail-close{display:grid}
-  .c-top{justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+  .c-top{padding:calc(8px + env(safe-area-inset-top)) 8px 8px}
+  .has-client .c-top{background:color-mix(in srgb,var(--accent) 20%,var(--paper));border-bottom:1px solid var(--line)}
   .c-menu-button,.c-new-small{display:grid}
-  .c-switch summary .c-quiet{display:none}
-  .c-switch-menu{width:min(300px,92vw)}
-  .c-thread{padding:8px 16px 18px}
+  .c-bar{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-decoration:none;padding:4px 6px;border-radius:12px}
+  .c-bar span:nth-child(2){min-width:0}
+  .c-bar b{font:500 1.2rem/1.2 var(--font-display)}
+  .c-bar-brand{justify-content:center;font:500 1.35rem/1 var(--font-brand)}
+  .c-title,.c-who{display:none}
+  .c-thread{padding:12px 16px 18px}
   .c-dock{padding:0 10px calc(10px + env(safe-area-inset-bottom))}
   .c-suggestions{grid-template-columns:1fr}
-  .c-suggestions button:nth-child(n+5){display:none}
   .c-them{font-size:1rem}
   .c-panel{position:fixed;left:0;right:0;bottom:0;max-height:78dvh;z-index:30;border:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(20,30,36,.18);padding:10px 20px calc(20px + env(safe-area-inset-bottom));animation:c-sheet .25s ease-out}
   .c-grab{display:block;width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
-  .has-panel .c-backdrop,.c-app:has(.c-card:target) .c-backdrop,.c-app:has(.c-rail:target) .c-backdrop{display:block;position:fixed;inset:0;z-index:25;background:rgba(20,30,36,.32)}
+  .has-panel .c-backdrop,.c-app:has(.c-card:target) .c-backdrop,.c-app:has(.c-side:target) .c-backdrop{display:block;position:fixed;inset:0;z-index:25;background:rgba(20,30,36,.32)}
 }
 @keyframes c-sheet{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.c-msg.c-fresh,.c-panel,.c-dots i{animation:none}.c-rail{transition:none}}
+@media (prefers-reduced-motion:reduce){.c-msg.c-fresh,.c-panel,.c-dots i{animation:none}.c-side{transition:none}}

@@ -5,6 +5,7 @@ like a chat (no page reloads, a source panel, a typing indicator).
 """
 
 import re
+from datetime import date
 from typing import Annotated
 
 from fastapi import (
@@ -21,7 +22,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import care, chat, security
-from app.features.accounts import _greeting, _page
+from app.features.accounts import _page
 from app.features.ask import (
     MAX_QUESTION,
     TOP_K,
@@ -63,30 +64,83 @@ class ChatInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=2, max_length=MAX_QUESTION)
     chat_id: int | None = None
+    client_id: str | None = None
 
 
-def _sidebar(request, user) -> dict:
-    settings = request.app.state.settings
+def _initials(name: str) -> str:
+    return "".join(part[0] for part in name.split()[:2]).upper()
+
+
+def _summary(request, client: dict) -> dict:
+    """A client with what the list shows: initials, sessions, last seen, age.
+
+    The demo's transcripts all belong to its one client, so the index's
+    sessions are that client's sessions.
+    """
     sessions = request.app.state.rag.sessions()
     for session in sessions:
         session["note"] = care.SESSION_NOTES.get(session["id"], "")
+    born = date.fromisoformat(client["dob"])
+    today = date.today()
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
     return {
-        "user": user,
-        "client": care.CLIENT,
-        "chats": chat.recent(settings, user["username"], care.CLIENT["id"]),
+        **client,
+        "initials": _initials(client["name"]),
         "sessions": sessions,
-        "people": request.app.state.rag.people(),
-        "suggestions": SUGGESTIONS,
-        **_greeting(),
+        "last_seen": sessions[-1]["session_date"] if sessions else None,
+        "age": age,
     }
 
 
-def _chat_page(request, user, chat_id=None, status=200, **extra):
+def _clients(request, query: str = "") -> list[dict]:
+    """Every client, most recently seen first, narrowed by a name search."""
+    found = [_summary(request, c) for c in care.CLIENTS]
+    if query:
+        found = [c for c in found if query.lower() in c["name"].lower()]
+    return sorted(found, key=lambda c: c["last_seen"] or "", reverse=True)
+
+
+def _client_or_404(client_id: str | None) -> dict:
+    client = care.find_client(client_id or "")
+    if client is None:
+        raise HTTPException(404, "No such client.")
+    return client
+
+
+def _page_context(request, user, client=None, query="") -> dict:
     settings = request.app.state.settings
-    context = _sidebar(request, user)
+    context = {
+        "user": user,
+        "clients": _clients(request, query),
+        "client_total": len(care.CLIENTS),
+        "query": query,
+        "client": None,
+        "chats": [],
+        "people": [],
+        "suggestions": SUGGESTIONS,
+    }
+    if client is not None:
+        context.update(
+            client=_summary(request, client),
+            chats=chat.recent(settings, user["username"], client["id"]),
+            people=request.app.state.rag.people(),
+        )
+    return context
+
+
+def _picker(request, user, query="", status=200, **extra):
+    """No client open yet: the chat asks who the conversation is about."""
+    context = _page_context(request, user, None, query)
+    context.update(chat_id=None, messages=[], title="Pick a client", **extra)
+    return _page(request, "chat.html", status, **context)
+
+
+def _chat_page(request, user, client, chat_id=None, status=200, **extra):
+    settings = request.app.state.settings
+    context = _page_context(request, user, client)
     context.update(chat_id=chat_id, messages=[], title="New chat")
     if chat_id is not None:
-        found = chat.get(settings, user["username"], care.CLIENT["id"], chat_id)
+        found = chat.get(settings, user["username"], client["id"], chat_id)
         if found is None:
             raise HTTPException(404, "No such chat.")
         context.update(
@@ -95,6 +149,14 @@ def _chat_page(request, user, chat_id=None, status=200, **extra):
         )
     context.update(extra)
     return _page(request, "chat.html", status, **context)
+
+
+def _client_of_chat(request, user, chat_id: int) -> dict:
+    settings = request.app.state.settings
+    for client in care.CLIENTS:
+        if chat.owns(settings, user["username"], client["id"], chat_id):
+            return client
+    raise HTTPException(404, "No such chat.")
 
 
 def _render_ready(stored: list[dict]) -> list[dict]:
@@ -130,17 +192,17 @@ def is_follow_up(message: str) -> bool:
     return bool(FOLLOW_UP.search(message)) or len(message.split()) <= 4
 
 
-def _reply(request, user, message: str, chat_id: int | None) -> int:
+def _reply(request, user, client: dict, message: str, chat_id: int | None) -> int:
     """Store the message and Throughline's reply. Returns the chat's id."""
     settings = request.app.state.settings
     index = request.app.state.rag
     stored = []
     if chat_id is not None:
-        if not chat.owns(settings, user["username"], care.CLIENT["id"], chat_id):
+        if not chat.owns(settings, user["username"], client["id"], chat_id):
             raise HTTPException(404, "No such chat.")
         stored = chat.messages(settings, chat_id)
     else:
-        chat_id = chat.start(settings, user["username"], care.CLIENT["id"], message)
+        chat_id = chat.start(settings, user["username"], client["id"], message)
 
     if PEOPLE_QUESTION.search(message):
         chat.add(settings, chat_id, "user", "people", message)
@@ -150,7 +212,7 @@ def _reply(request, user, message: str, chat_id: int | None) -> int:
             for p in found
         ]
         text = (
-            f"People she has talked about, across {len(index.sessions())} sessions:"
+            f"People {client['name']} has talked about, across {len(index.sessions())} sessions:"
             if listed
             else "No people have been learned from the transcripts yet."
         )
@@ -169,12 +231,12 @@ def _reply(request, user, message: str, chat_id: int | None) -> int:
     return chat_id
 
 
-async def _import(request, upload: UploadFile, chat_id: int | None, user) -> int:
+async def _import(request, upload: UploadFile, client: dict, chat_id, user) -> int:
     """Import a transcript dropped into the chat and reply with what changed."""
     settings = request.app.state.settings
     index = request.app.state.rag
     if chat_id is not None and not chat.owns(
-        settings, user["username"], care.CLIENT["id"], chat_id
+        settings, user["username"], client["id"], chat_id
     ):
         raise HTTPException(404, "No such chat.")
     name = (upload.filename or "transcript.md")[:80]
@@ -184,7 +246,7 @@ async def _import(request, upload: UploadFile, chat_id: int | None, user) -> int
     except ValueError as error:
         if chat_id is None:
             chat_id = chat.start(
-                settings, user["username"], care.CLIENT["id"], f"Upload {name}"
+                settings, user["username"], client["id"], f"Upload {name}"
             )
         chat.add(settings, chat_id, "user", "upload", name)
         chat.add(
@@ -193,7 +255,7 @@ async def _import(request, upload: UploadFile, chat_id: int | None, user) -> int
         return chat_id
     if chat_id is None:
         chat_id = chat.start(
-            settings, user["username"], care.CLIENT["id"], f"Added {session.id}"
+            settings, user["username"], client["id"], f"Added {session.id}"
         )
     chat.add(settings, chat_id, "user", "upload", name)
     status = index.import_transcript(session)
@@ -218,12 +280,12 @@ async def _import(request, upload: UploadFile, chat_id: int | None, user) -> int
     return chat_id
 
 
-def _fragment(request, user, chat_id: int, count: int) -> dict:
+def _fragment(request, user, client: dict, chat_id: int, count: int) -> dict:
     """The last ``count`` messages as HTML, for chat.js to add without a reload."""
     settings = request.app.state.settings
     stored = _render_ready(chat.messages(settings, chat_id))[-count:]
     template = request.app.state.templates.get_template("partials/chat_messages.html")
-    found = chat.get(settings, user["username"], care.CLIENT["id"], chat_id)
+    found = chat.get(settings, user["username"], client["id"], chat_id)
     return {
         "chat_id": chat_id,
         "title": found["title"],
@@ -232,15 +294,37 @@ def _fragment(request, user, chat_id: int, count: int) -> dict:
     }
 
 
+def _matching(name: str) -> list[dict]:
+    """Clients whose full name contains what was typed."""
+    name = " ".join(name.split()).lower()
+    return [c for c in care.CLIENTS if name and name in c["name"].lower()]
+
+
 # ---- pages -----------------------------------------------------------------
 
 
 @router.get("/chat", include_in_schema=False)
-def chat_new(request: Request):
+def chat_home(request: Request, q: str = ""):
+    """After login: a chat that asks which client the conversation is about."""
     user, refused = care.page_access(request, _refusal(request))
     if refused:
         return refused
-    return _chat_page(request, user)
+    return _picker(request, user, q.strip()[:80])
+
+
+@router.get("/clients/{client_id}", include_in_schema=False)
+def client_space(request: Request, client_id: str, switched_from: str = ""):
+    """A client's space: a new chat about them, with their chats and sessions beside it."""
+    user, refused = care.page_access(request, _refusal(request))
+    if refused:
+        return refused
+    client = _client_or_404(client_id)
+    previous = care.find_client(switched_from)
+    if previous is not None and previous["id"] != client["id"]:
+        previous = {**previous, "initials": _initials(previous["name"])}
+    else:
+        previous = None
+    return _chat_page(request, user, client, switched=previous)
 
 
 @router.get("/chat/{chat_id}", include_in_schema=False)
@@ -248,7 +332,7 @@ def chat_open(request: Request, chat_id: int):
     user, refused = care.page_access(request, _refusal(request))
     if refused:
         return refused
-    return _chat_page(request, user, chat_id)
+    return _chat_page(request, user, _client_of_chat(request, user, chat_id), chat_id)
 
 
 @router.post("/chat", include_in_schema=False)
@@ -256,24 +340,42 @@ def chat_send(
     request: Request,
     message: FormText = "",
     chat_id: FormText = "",
+    client_id: FormText = "",
     csrf_token: FormText = "",
 ):
-    """Without JavaScript: send, then reload the chat so a refresh doesn't resend."""
+    """Without JavaScript: send, then reload the chat so a refresh doesn't resend.
+
+    With no client open yet, what was typed is a client's name.
+    """
     user, refused = care.page_access(request, _refusal(request))
     if refused:
         return refused
     security.require_csrf(request, csrf_token)
-    current = int(chat_id) if chat_id.isdigit() else None
     message = message.strip()
+    if not client_id:
+        found = _matching(message)
+        if len(found) == 1:
+            return RedirectResponse(f"/clients/{found[0]['id']}", status_code=303)
+        if found:
+            return _picker(request, user, message[:80])
+        return _picker(
+            request,
+            user,
+            status=422,
+            error=f"No client named \u201c{message[:80]}\u201d. Check the spelling, or pick from the list.",
+        )
+    client = _client_or_404(client_id)
+    current = int(chat_id) if chat_id.isdigit() else None
     if not 2 <= len(message) <= MAX_QUESTION:
         return _chat_page(
             request,
             user,
+            client,
             current,
             422,
             error=f"Write a message between 2 and {MAX_QUESTION} characters.",
         )
-    current = _reply(request, user, message, current)
+    current = _reply(request, user, client, message, current)
     return RedirectResponse(f"/chat/{current}#latest", status_code=303)
 
 
@@ -282,14 +384,16 @@ async def chat_upload(
     request: Request,
     transcript: Annotated[UploadFile, File()],
     chat_id: FormText = "",
+    client_id: FormText = "",
     csrf_token: FormText = "",
 ):
     user, refused = care.page_access(request, _refusal(request))
     if refused:
         return refused
     security.require_csrf(request, csrf_token)
+    client = _client_or_404(client_id)
     current = await _import(
-        request, transcript, int(chat_id) if chat_id.isdigit() else None, user
+        request, transcript, client, int(chat_id) if chat_id.isdigit() else None, user
     )
     return RedirectResponse(f"/chat/{current}#latest", status_code=303)
 
@@ -300,11 +404,9 @@ def chat_delete(request: Request, chat_id: int, csrf_token: FormText = ""):
     if refused:
         return refused
     security.require_csrf(request, csrf_token)
-    if not chat.delete(
-        request.app.state.settings, user["username"], care.CLIENT["id"], chat_id
-    ):
-        raise HTTPException(404, "No such chat.")
-    return RedirectResponse("/chat", status_code=303)
+    client = _client_of_chat(request, user, chat_id)
+    chat.delete(request.app.state.settings, user["username"], client["id"], chat_id)
+    return RedirectResponse(f"/clients/{client['id']}", status_code=303)
 
 
 # ---- JSON for chat.js ------------------------------------------------------
@@ -317,10 +419,19 @@ def api_chat(
     user: Annotated[dict, Depends(care.require_care)],
     x_csrf_token: Annotated[str | None, Header()] = None,
 ):
-    """Send one message; returns the new messages as HTML and the chat's address."""
+    """Send one message; returns the new messages as HTML and the chat's address.
+
+    A new chat names its client; a follow-up names its chat, which has one.
+    """
     security.require_csrf(request, x_csrf_token)
-    chat_id = _reply(request, user, payload.message.strip(), payload.chat_id)
-    return _fragment(request, user, chat_id, 2)
+    if payload.chat_id is not None:
+        client = _client_of_chat(request, user, payload.chat_id)
+    elif payload.client_id:
+        client = _client_or_404(payload.client_id)
+    else:
+        raise HTTPException(422, "Pick a client first.")
+    chat_id = _reply(request, user, client, payload.message.strip(), payload.chat_id)
+    return _fragment(request, user, client, chat_id, 2)
 
 
 @router.post("/api/chat/upload")
@@ -329,13 +440,15 @@ async def api_chat_upload(
     user: Annotated[dict, Depends(care.require_care)],
     transcript: Annotated[UploadFile, File()],
     chat_id: FormText = "",
+    client_id: FormText = "",
     x_csrf_token: Annotated[str | None, Header()] = None,
 ):
     security.require_csrf(request, x_csrf_token)
+    client = _client_or_404(client_id)
     current = await _import(
-        request, transcript, int(chat_id) if chat_id.isdigit() else None, user
+        request, transcript, client, int(chat_id) if chat_id.isdigit() else None, user
     )
-    return _fragment(request, user, current, 2)
+    return _fragment(request, user, client, current, 2)
 
 
 @router.get("/api/passages/{passage_id}")

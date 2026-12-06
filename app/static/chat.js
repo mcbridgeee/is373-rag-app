@@ -10,6 +10,8 @@
   const sourcePanel = document.getElementById("source");
   const card = document.getElementById("client-card");
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
+  const finding = composer.dataset.mode === "find"; // no client open yet
+  const clientId = composer.querySelector('input[name="client_id"]').value;
   const sessionCount = thread.dataset.sessions || "the";
   let busy = false;
 
@@ -27,7 +29,7 @@
   const sendButton = composer.querySelector(".c-send");
   // Send is only clickable when there is something to send and nothing on its way.
   const refreshSend = () => {
-    sendButton.disabled = busy || box.value.trim().length < 2;
+    sendButton.disabled = busy || box.value.trim().length < (finding ? 1 : 2);
   };
   const resize = () => {
     box.style.height = "auto";
@@ -35,6 +37,7 @@
     refreshSend();
   };
   box.addEventListener("input", resize);
+  if (finding) box.addEventListener("input", () => narrow(box.value));
   // Enter sends; Shift+Enter adds a line. While an input method is still
   // composing a word (isComposing, or key code 229 in older Safari), Enter
   // confirms the word instead of sending.
@@ -46,6 +49,37 @@
   // Start typing right away on a computer; on a phone, opening the keyboard
   // unasked would cover the chat.
   if (window.matchMedia("(pointer: fine)").matches) box.focus({ preventScroll: true });
+
+  // ---- finding a client ------------------------------------------------------
+  // Typing a name (in the message box before a client is open, or in the
+  // search above the client list) narrows both lists as you type.
+  const findInput = document.getElementById("find");
+  const narrow = (text) => {
+    const wanted = text.trim().toLowerCase().replace(/\s+/g, " ");
+    const shown = [];
+    document.querySelectorAll(".c-client, .c-pick-row").forEach((row) => {
+      const match = !wanted || row.dataset.name.includes(wanted);
+      (row.closest("li") || row).hidden = !match;
+      if (match && row.classList.contains("c-pick-row")) shown.push(row);
+    });
+    return shown;
+  };
+  findInput?.addEventListener("input", () => narrow(findInput.value));
+  findInput?.closest("form").addEventListener("submit", (event) => {
+    const rows = [...document.querySelectorAll(".c-client")].filter((r) => !r.hidden);
+    if (rows.length === 1) {
+      event.preventDefault();
+      location.href = rows[0].href;
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && findInput) {
+      event.preventDefault();
+      if (!findInput.offsetParent) location.hash = "rail"; // phone: open the menu first
+      findInput.focus();
+      findInput.select();
+    }
+  });
 
   const bubble = (className, text) => {
     const div = document.createElement("div");
@@ -101,7 +135,9 @@
     thread.append(...added);
     chatIdInputs().forEach((input) => (input.value = result.chat_id));
     if (location.pathname !== result.url) history.replaceState(null, "", result.url);
-    document.title = `${result.title} · Throughline`;
+    document.title = `${result.title} · ${document.title.split(" · ").slice(-2).join(" · ")}`;
+    const heading = document.querySelector(".c-title");
+    if (heading) heading.textContent = result.title;
     addToRail(result);
     scrollDown();
   };
@@ -136,7 +172,11 @@
       response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-        body: JSON.stringify({ message: text, chat_id: currentChat() ? Number(currentChat()) : null }),
+        body: JSON.stringify(
+          currentChat()
+            ? { message: text, chat_id: Number(currentChat()) }
+            : { message: text, client_id: clientId }
+        ),
       });
       stop();
       if (!response.ok) throw new Error(String(response.status));
@@ -154,6 +194,15 @@
   };
 
   composer.addEventListener("submit", (event) => {
+    if (finding) {
+      // One match: open that client. Otherwise let the server say what it found.
+      const rows = narrow(box.value);
+      if (rows.length === 1) {
+        event.preventDefault();
+        location.href = rows[0].href;
+      }
+      return;
+    }
     event.preventDefault();
     send(box.value);
   });
@@ -163,7 +212,7 @@
   });
 
   // ---- dropping in a transcript --------------------------------------------
-  fileInput.addEventListener("change", async () => {
+  fileInput?.addEventListener("change", async () => {
     const file = fileInput.files[0];
     if (!file || busy) return;
     busy = true;
@@ -174,6 +223,7 @@
     const form = new FormData();
     form.append("transcript", file);
     form.append("chat_id", currentChat());
+    form.append("client_id", clientId);
     let response;
     try {
       response = await fetch("/api/chat/upload", {
@@ -193,11 +243,11 @@
       refreshSend();
     }
   });
-  upload.addEventListener("submit", (event) => event.preventDefault());
+  upload?.addEventListener("submit", (event) => event.preventDefault());
   const attach = composer.querySelector(".c-attach");
-  attach.setAttribute("tabindex", "0");
-  attach.setAttribute("role", "button");
-  attach.addEventListener("keydown", (event) => {
+  attach?.setAttribute("tabindex", "0");
+  attach?.setAttribute("role", "button");
+  attach?.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       fileInput.click();
@@ -219,7 +269,7 @@
   let opener = null;
   const closePanels = () => {
     sourcePanel.hidden = true;
-    card.classList.remove("is-open");
+    card?.classList.remove("is-open");
     app.classList.remove("has-panel");
     document.querySelectorAll(".c-cite.is-active").forEach((c) => c.classList.remove("is-active"));
     if (location.hash === "#client-card") history.replaceState(null, "", location.pathname);
@@ -238,7 +288,7 @@
       location.href = link.href; // fall back to the transcript page
       return;
     }
-    card.classList.remove("is-open");
+    card?.classList.remove("is-open");
     document.querySelectorAll(".c-cite.is-active").forEach((c) => c.classList.remove("is-active"));
     document.querySelectorAll(`.c-cite[data-passage="${id}"]`).forEach((c) => c.classList.add("is-active"));
     sourcePanel.querySelector(".c-panel-title").textContent = `Session ${data.session.session_number}`;
@@ -276,11 +326,11 @@
     const cardLink = event.target.closest('[data-open="client-card"]');
     if (cardLink) {
       event.preventDefault();
-      cardLink.closest("details")?.removeAttribute("open");
+      if (location.hash === "#rail") history.replaceState(null, "", location.pathname);
       sourcePanel.hidden = true;
       card.classList.add("is-open");
       app.classList.add("has-panel");
-      opener = document.querySelector(".c-switch summary");
+      opener = cardLink;
       card.querySelector("[data-close]").focus({ preventScroll: true });
       return;
     }

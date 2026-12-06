@@ -94,29 +94,76 @@ def test_chat_needs_care_team_access(client):
     assert client.get("/chat").status_code == 403
 
 
-def test_new_chat_shows_suggestions_and_the_client(client):
+def test_login_opens_a_chat_that_asks_which_client(client):
     _account(client, "therapist")
     _login(client, "therapist")
     page = client.get("/chat")
     assert page.status_code == 200
-    assert (
-        "Jenny Alvarez" in page.text
-        and "Has she mentioned trouble sleeping?" in page.text
-    )
+    assert "Who are we talking about?" in page.text
+    assert 'href="/clients/C01"' in page.text and "Jenny Alvarez" in page.text
+    assert "name to start" in page.text
     assert 'rel="manifest"' in page.text
-    # The client card lists every session with its note, and the past-chats list is empty.
+    # Nothing about a client is shown until one is picked.
+    assert "Has she mentioned trouble sleeping?" not in page.text
+    assert 'id="client-card"' not in page.text
+
+
+def test_typing_a_name_opens_that_client(client):
+    _account(client, "therapist")
+    _login(client, "therapist")
+    page = client.get("/chat")
+    token = _form_token(page)
+    found = client.post(
+        "/chat",
+        data={"message": "  jenny  alvarez ", "csrf_token": token},
+        follow_redirects=False,
+    )
+    assert found.status_code == 303 and found.headers["location"] == "/clients/C01"
+    missing = client.post("/chat", data={"message": "Marcus", "csrf_token": token})
+    assert missing.status_code == 422 and "No client named" in missing.text
+    assert "No client matches" in client.get("/chat?q=marcus").text
+
+
+def test_a_client_space_shows_their_chats_sessions_and_card(client):
+    _account(client, "therapist")
+    _login(client, "therapist")
+    page = client.get("/clients/C01")
+    assert page.status_code == 200
+    assert "Opened Jenny Alvarez" in page.text
+    assert "Has she mentioned trouble sleeping?" in page.text
+    assert 'placeholder="Ask about Jenny Alvarez"' in page.text
+    assert 'name="client_id" value="C01"' in page.text
+    assert "Chats about Jenny Alvarez will be listed here." in page.text
+    # The client card lists every session with its note.
     assert "Session 6" in page.text and "Made up with Ashley" in page.text
-    assert "Your chats will be listed here." in page.text
+    assert client.get("/clients/C99").status_code == 404
+
+
+def test_switching_clients_says_who_you_left(client, monkeypatch):
+    other = {**care.CLIENT, "id": "C02", "name": "Marcus Reed"}
+    monkeypatch.setattr(care, "CLIENTS", (care.CLIENT, other))
+    _account(client, "therapist")
+    _login(client, "therapist")
+    page = client.get("/clients/C02?switched_from=C01")
+    assert "Switched from Jenny Alvarez." in page.text
+    assert 'href="/clients/C01?switched_from=C02">Go back' in page.text
+    # From inside Marcus's space, the list links back with where you came from.
+    assert 'href="/clients/C01?switched_from=C02"' in page.text
+    assert "Switched from" not in client.get("/clients/C01?switched_from=C01").text
 
 
 def test_answer_has_citation_chips_and_sources(client, monkeypatch):
     _fake_model(monkeypatch)
     _account(client, "therapist")
     _login(client, "therapist")
-    page = client.get("/chat")
+    page = client.get("/clients/C01")
     sent = client.post(
         "/chat",
-        data={"message": "What medication is she on?", "csrf_token": _form_token(page)},
+        data={
+            "message": "What medication is she on?",
+            "client_id": "C01",
+            "csrf_token": _form_token(page),
+        },
     )
     assert sent.status_code == 200 and "/chat/" in str(sent.url)
     assert 'class="c-cite"' in sent.text and "Sources (2)" in sent.text
@@ -132,7 +179,7 @@ def test_follow_up_uses_the_earlier_question(client, monkeypatch):
     token = _login(client, "therapist")
     first = client.post(
         "/api/chat",
-        json={"message": "What medication is she on?"},
+        json={"message": "What medication is she on?", "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     queries = []
@@ -182,7 +229,7 @@ def test_people_question_lists_people_without_a_search(client, monkeypatch):
     )
     reply = client.post(
         "/api/chat",
-        json={"message": "Who has she talked about?"},
+        json={"message": "Who has she talked about?", "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     assert "Ashley" in reply["html"] and "sister" in reply["html"]
@@ -195,7 +242,7 @@ def test_chats_are_private_to_their_therapist(client, monkeypatch):
     token = _login(client, "first")
     mine = client.post(
         "/api/chat",
-        json={"message": "What medication is she on?"},
+        json={"message": "What medication is she on?", "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     token = _login(client, "second")
@@ -206,7 +253,10 @@ def test_chats_are_private_to_their_therapist(client, monkeypatch):
         headers={"X-CSRF-Token": token},
     )
     assert other.status_code == 404
-    assert "Your chats will be listed here." in client.get("/chat").text
+    assert (
+        "Chats about Jenny Alvarez will be listed here."
+        in client.get("/clients/C01").text
+    )
 
 
 def test_api_chat_needs_csrf_and_a_real_message(client):
@@ -214,9 +264,16 @@ def test_api_chat_needs_csrf_and_a_real_message(client):
     token = _login(client, "therapist")
     assert client.post("/api/chat", json={"message": "sleep?"}).status_code == 403
     short = client.post(
-        "/api/chat", json={"message": "x"}, headers={"X-CSRF-Token": token}
+        "/api/chat",
+        json={"message": "x", "client_id": "C01"},
+        headers={"X-CSRF-Token": token},
     )
     assert short.status_code == 422
+    # A new chat has to say which client it is about.
+    nobody = client.post(
+        "/api/chat", json={"message": "sleep?"}, headers={"X-CSRF-Token": token}
+    )
+    assert nobody.status_code == 422
 
 
 def test_source_panel_gets_the_passage_and_its_neighbours(client):
@@ -243,7 +300,7 @@ def test_dropping_a_transcript_into_the_chat_imports_it(client):
                 "text/markdown",
             )
         },
-        data={"chat_id": ""},
+        data={"chat_id": "", "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     assert "Added session 7" in reply["html"]
@@ -251,7 +308,7 @@ def test_dropping_a_transcript_into_the_chat_imports_it(client):
     bad = client.post(
         "/api/chat/upload",
         files={"transcript": ("notes.txt", b"hi", "text/plain")},
-        data={"chat_id": str(reply["chat_id"])},
+        data={"chat_id": str(reply["chat_id"]), "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     assert "add notes.txt" in bad["html"] and bad["chat_id"] == reply["chat_id"]
@@ -263,14 +320,14 @@ def test_a_chat_can_be_deleted(client, monkeypatch):
     token = _login(client, "therapist")
     made = client.post(
         "/api/chat",
-        json={"message": "What medication is she on?"},
+        json={"message": "What medication is she on?", "client_id": "C01"},
         headers={"X-CSRF-Token": token},
     ).json()
     page = client.get(made["url"])
     gone = client.post(
         f"/chat/{made['chat_id']}/delete", data={"csrf_token": _form_token(page)}
     )
-    assert gone.status_code == 200 and str(gone.url).endswith("/chat")
+    assert gone.status_code == 200 and str(gone.url).endswith("/clients/C01")
     assert client.get(made["url"]).status_code == 404
 
 
@@ -292,7 +349,7 @@ def test_enter_sends_and_the_box_is_ready_to_type(client):
     """
     _account(client, "therapist")
     _login(client, "therapist")
-    page = client.get("/chat").text
+    page = client.get("/clients/C01").text
     assert 'enterkeyhint="send"' in page and 'id="message"' in page
     assert '<script src="/static/chat.js' in page
     script = client.get("/static/chat.js").text

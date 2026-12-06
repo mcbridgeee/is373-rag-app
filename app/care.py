@@ -27,6 +27,14 @@ CLIENT = {
     "dob": "1997-04-18",
     "mrn": "DEMO-0001",
 }
+# Every client this practice has. The demo has one; the chat's client list,
+# search and switching are built for many.
+CLIENTS = (CLIENT,)
+
+
+def find_client(client_id: str) -> dict | None:
+    return next((c for c in CLIENTS if c["id"] == client_id), None)
+
 
 # One-line notes for the home page, written by hand from each fictional session.
 SESSION_NOTES = {

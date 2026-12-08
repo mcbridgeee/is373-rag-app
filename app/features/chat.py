@@ -54,10 +54,12 @@ PEOPLE_QUESTION = re.compile(
 # A short question, or one that points back ("it", "that", "what about"),
 # is read together with the previous question so retrieval knows what it means.
 FOLLOW_UP = re.compile(
-    r"\b(it|that|this|those|these|them|then|there|same)\b|^(and|but|what about|how about|why|so)\b",
+    r"\b(it|that|this|those|these|they|them|then|there|same|anything|else|similar|close|closer)\b"
+    r"|^(and|but|what about|how about|why|so)\b",
     re.IGNORECASE,
 )
 EARLIER_TURNS = 2
+CLOSEST = 3
 
 
 class ChatInput(BaseModel):
@@ -175,6 +177,9 @@ def _render_ready(stored: list[dict]) -> list[dict]:
         message["sources"] = [by_id[ref] for ref in result.cited if ref in by_id]
         message["searched"] = len(result.hits)
         message["warnings"] = result.warnings
+        # Nothing answered it: show what was checked, so it isn't a dead end.
+        if not message["sources"] and answering.NOT_MENTIONED in result.text:
+            message["closest"] = [hit.chunk for hit in result.hits[:CLOSEST]]
     return stored
 
 

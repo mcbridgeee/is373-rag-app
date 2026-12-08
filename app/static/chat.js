@@ -301,7 +301,8 @@
         const li = document.createElement("li");
         if (passage.id === data.focus) li.className = "is-focus";
         const code = document.createElement("code");
-        code.textContent = passage.id === data.focus ? `${passage.id} · cited` : passage.id;
+        const mark = "nearest" in link.dataset ? "nearest match" : "cited";
+        code.textContent = passage.id === data.focus ? `${passage.id} · ${mark}` : passage.id;
         const text = document.createElement("p");
         text.textContent = passage.text;
         li.append(code, text);

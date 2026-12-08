@@ -20,6 +20,17 @@
       <p class="c-quiet">Found {{ message.searched }} passages by meaning and exact words; the answer used these.</p>
     </details>
     {% endif %}
+    {% if message.closest %}
+    <details class="c-sources" open>
+      <summary>Closest passages checked ({{ message.closest | length }})</summary>
+      <ul>
+        {% for chunk in message.closest %}
+        <li><a href="/sessions/{{ chunk.session_id }}#{{ chunk.id }}" data-passage="{{ chunk.id }}" data-nearest><b>{{ chunk.id }}</b> Session {{ chunk.session_number }} · {{ chunk.session_date | day }} · {{ chunk.start | clock }}</a></li>
+        {% endfor %}
+      </ul>
+      <p class="c-quiet">None of these answered the question, but they were the nearest matches. Open one to read it.</p>
+    </details>
+    {% endif %}
     {% if message.warnings %}
     <details class="c-check">
       <summary>Check {{ message.warnings | length }} thing{{ "s" if message.warnings | length != 1 }} before using this</summary>

@@ -240,9 +240,27 @@ def test_follow_up_uses_the_earlier_question(client, monkeypatch):
     assert 'class="c-cite"' in second["html"]
 
 
+def test_no_answer_shows_the_closest_passages(client, monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setattr(
+        answering, "_call_groq", lambda q, h, k, earlier="": answering.NOT_MENTIONED
+    )
+    _account(client, "therapist")
+    token = _login(client, "therapist")
+    reply = client.post(
+        "/api/chat",
+        json={"message": "What diagnosis does she have?", "client_id": "C01"},
+        headers={"X-CSRF-Token": token},
+    ).json()
+    assert "Closest passages checked (3)" in reply["html"]
+    assert reply["html"].count("data-passage=") == 3
+    assert "Sources (" not in reply["html"]
+
+
 def test_a_new_question_is_searched_on_its_own():
     assert chat_feature.is_follow_up("Did it help right away?")
     assert chat_feature.is_follow_up("And her sister?")
+    assert chat_feature.is_follow_up("do they mention anything close?")
     assert not chat_feature.is_follow_up(
         "How has her relationship with her sister changed?"
     )
